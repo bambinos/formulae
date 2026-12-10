@@ -39,6 +39,11 @@ class VarLookupDict:
     def __repr__(self):  # pragma: no cover
         return f"{self.__class__.__name__}({self._dicts})"
 
+    def __deepcopy__(self, memo):
+        copied = self.__class__(self._dicts[1:])
+        copied._dicts[0] = self._dicts[0].copy()
+        return copied
+
 
 class Environment:
     """Represents a Python execution environment.
@@ -83,3 +88,6 @@ class Environment:
 
     def __ne__(self, other):
         return not self == other
+
+    def __deepcopy__(self, memo):
+        return self.__class__(self._namespaces)
