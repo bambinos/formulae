@@ -86,3 +86,26 @@ def test_evalenv_equality():
 
     env_outer = Environment.capture(1)
     assert env != env_outer
+
+
+def test_environment_deepcopy_with_unpicklable_objects():
+    import contextvars
+    from copy import deepcopy
+    import pandas as pd
+    import formulae as fm
+
+    ctx = contextvars.copy_context()
+    env = Environment.capture()
+    env_copy = deepcopy(env)
+    assert env_copy == env
+    assert env_copy.namespace["ctx"] is ctx
+
+    lookup = env.namespace
+    lookup["local_override"] = 42
+    lookup_copy = deepcopy(lookup)
+    assert lookup_copy["ctx"] is ctx
+    assert lookup_copy["local_override"] == 42
+
+    df = pd.DataFrame({"y": [1, 2, 3, 4], "a": [0, 0, 1, 1], "b": [0, 1, 0, 1]})
+    dm = fm.design_matrices("y ~ 1 + C(a):C(b)", df)
+    assert dm.common.design_matrix.shape == (4, 4)
