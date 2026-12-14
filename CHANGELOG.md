@@ -4,6 +4,10 @@
 
 ### New features
 
+- Add the `terms` argument to `model_description()` and `design_matrices()` to group
+  ordered numeric columns into a single named predictor. Interactions, group-specific
+  slopes and predictions preserve the selected column order.
+
 ### Maintenance and fixes
 
 ### Documentation

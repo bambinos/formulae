@@ -14,7 +14,7 @@ from formulae.utils import get_interaction_matrix, row_khatri_rao_sparse
 from formulae.contrasts import pick_contrasts
 
 from formulae.terms.call import Call
-from formulae.terms.variable import Variable
+from formulae.terms.variable import MatrixVariable, Variable
 
 _log = logging.getLogger("formulae")
 _NON_INTERACTABLE_TRANSFORMS = {"hsgp", "cr", "cc", "bs", "tp"}
@@ -567,6 +567,8 @@ class Term:
             for component in self.components:
                 if component.contrast_matrix is not None:
                     levels.append(component.contrast_matrix.labels)
+                elif isinstance(component, MatrixVariable):
+                    levels.append(component.labels)
                 elif component.value.ndim == 2 and component.value.shape[1] > 1:
                     levels.append([str(i) for i in range(component.value.shape[1])])
             if levels:
@@ -621,6 +623,10 @@ class GroupSpecificTerm:
     """
 
     def __init__(self, expr, factor):
+        for component in getattr(factor, "components", ()):
+            if isinstance(component, MatrixVariable):
+                raise ValueError(f"Matrix term '{component.name}' cannot be a grouping factor.")
+
         self.expr = expr
         self.factor = factor
         self.data = None
@@ -854,6 +860,8 @@ class Response:
         if isinstance(term, Term):
             n = len(term.components)
             if n == 1:
+                if isinstance(term.components[0], MatrixVariable):
+                    raise ValueError(f"Matrix term '{term.name}' cannot be a response.")
                 self.term = term
                 self.term.components[0].is_response = True
             else:

@@ -264,3 +264,51 @@ class Variable:
             labels = [f"{self.name}[{label}]" for label in self.contrast_matrix.labels]
 
         return labels
+
+
+class MatrixVariable(Variable):
+    """A numeric predictor backed by an ordered tuple of data column names."""
+
+    def __init__(self, name, columns):
+        super().__init__(name)
+        self.columns = columns
+
+    def __eq__(self, other):
+        return super().__eq__(other) and self.columns == other.columns
+
+    def __hash__(self):
+        return hash((super().__hash__(), self.columns))
+
+    @property
+    def var_names(self):
+        return set(self.columns)
+
+    @property
+    def labels(self):
+        return list(self.columns)
+
+    def set_type(self, data_mask):
+        self._intermediate_data = self.eval_new_data(data_mask)
+        self.kind = "numeric"
+
+    def eval_new_data(self, data_mask):
+        missing = self.var_names.difference(data_mask.columns)
+        if missing:
+            raise ValueError(f"Missing columns for term '{self.name}': {sorted(missing)}.")
+
+        data = data_mask.loc[:, self.labels]
+        if not data.columns.is_unique:
+            duplicates = data.columns[data.columns.duplicated()].unique().tolist()
+            raise ValueError(f"Duplicate columns for term '{self.name}': {duplicates}.")
+
+        invalid = [name for name, dtype in data.dtypes.items() if dtype.kind not in "biuf"]
+        if invalid:
+            raise ValueError(
+                f"Term '{self.name}' requires real numeric columns. Invalid: {invalid}."
+            )
+
+        # Nullable pandas dtypes can otherwise produce object arrays containing pd.NA.
+        values = data.to_numpy()
+        if values.dtype == object:
+            return data.astype(float).to_numpy()
+        return values

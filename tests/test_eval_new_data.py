@@ -440,3 +440,87 @@ def test_group_factor_call_evaluates_new_data_indices():
 
     assert np.array_equal(index, np.array([1, 2, -1], dtype=np.int64))
     assert new_groups == ("new",)
+
+
+@pytest.fixture
+def sensor_design():
+    data = pd.DataFrame({"x": [10, 20], "z": [2, 3], "g": ["a", "b"]})
+    columns = ["z", "x"]
+    design = design_matrices("sensors + (sensors | g)", data, terms={"sensors": columns})
+    columns.reverse()
+    return design
+
+
+def test_matrix_term_new_data(sensor_design):
+    """Reuse the fitted column order on repeated predictions in the input row order."""
+    common = sensor_design.common
+    new = pd.DataFrame({"x": [80, 90], "extra": [0, 0], "z": [11, 13]}, index=[5, 2])
+
+    first = common.evaluate_new_data(new)
+    second = common.evaluate_new_data(new.iloc[::-1])
+
+    assert first.terms["sensors"].labels == ["z", "x"]
+    np.testing.assert_array_equal(first["sensors"], [[11, 80], [13, 90]])
+    np.testing.assert_array_equal(second["sensors"], [[13, 90], [11, 80]])
+    np.testing.assert_array_equal(common["sensors"], [[2, 10], [3, 20]])
+
+
+def test_matrix_term_new_interaction(data):
+    """Reuse the fitted reference level when new data contains only the other level."""
+    common = design_matrices("g2 * sensors", data, terms={"sensors": ["z", "x"]}).common
+    new = pd.DataFrame({"x": [80], "z": [11], "g2": ["b"]})
+
+    pred = common.evaluate_new_data(new)
+
+    np.testing.assert_array_equal(pred["g2:sensors"], [[11, 80]])
+
+
+def test_matrix_term_new_group_data(sensor_design):
+    """Preserve fitted group and slope order when the new rows start with another group."""
+    new = pd.DataFrame({"x": [80, 90], "z": [11, 13], "g": ["b", "a"]})
+
+    group = sensor_design.group.evaluate_new_data(new)
+
+    assert group.slices["sensors|g"] == slice(2, 6)
+    np.testing.assert_array_equal(group["sensors|g"].toarray(), [[0, 0, 11, 80], [13, 90, 0, 0]])
+
+
+def test_matrix_term_unseen_group(sensor_design, monkeypatch):
+    """The unseen group policy applies to all slopes of a matrix term together."""
+    new = pd.DataFrame({"x": [80], "z": [11], "g": ["c"]})
+
+    with pytest.raises(ValueError, match="not present"):
+        sensor_design.group.evaluate_new_data(new)
+
+    monkeypatch.setattr(config, "EVAL_UNSEEN_CATEGORIES", "silent")
+    group = sensor_design.group.evaluate_new_data(new)
+
+    assert group.factors_with_new_levels == ("g",)
+    assert "__NEW_FACTOR_GROUP__" in str(group)
+    np.testing.assert_array_equal(group["sensors|g"].toarray(), [[0, 0, 0, 0, 11, 80]])
+
+
+@pytest.mark.parametrize(
+    "data, message",
+    [
+        (pd.DataFrame({"x": [1]}), "Missing.*sensors.*z"),
+        (pd.DataFrame([[1, 2, 3]], columns=["x", "z", "z"]), "Duplicate.*sensors.*z"),
+        (pd.DataFrame({"x": [1], "z": ["2"]}), "sensors.*real numeric.*z"),
+        (pd.DataFrame({"x": [1], "z": [2j]}), "sensors.*real numeric.*z"),
+    ],
+)
+def test_matrix_term_invalid_data(sensor_design, data, message):
+    """Report the same source column error at fit time and on new observations."""
+    with pytest.raises(ValueError, match=message):
+        design_matrices("sensors", data, terms={"sensors": ["z", "x"]})
+
+    with pytest.raises(ValueError, match=message):
+        sensor_design.common.evaluate_new_data(data)
+
+
+def test_matrix_term_missing_group_column(sensor_design):
+    """A column named after the term cannot replace a missing source for a group slope."""
+    new = pd.DataFrame({"g": ["a"], "sensors": [0], "x": [80]})
+
+    with pytest.raises(ValueError, match="Missing.*sensors.*z"):
+        sensor_design.group.evaluate_new_data(new)

@@ -140,8 +140,16 @@ def test_term_interaction():
 @pytest.mark.parametrize("transform", ["hsgp", "cr", "cc", "bs", "tp"])
 @pytest.mark.parametrize("operator", [":", "*"])
 def test_spline_transforms_reject_interactions(transform, operator):
+    """Reject interactions with each unsupported transform."""
     with pytest.raises(TypeError, match=f"Interaction with '{transform}' is not supported"):
         model_description(f"y{operator}{transform}(x)")
+
+
+@pytest.mark.parametrize("operator", [":", "*"])
+def test_matrix_term_rejects_spline_interactions(operator):
+    """Matrix predictors follow the same interaction restrictions as ordinary variables."""
+    with pytest.raises(TypeError, match="Interaction with 'bs' is not supported"):
+        model_description(f"sensors{operator}bs(x)", terms={"sensors": ["z", "x"]})
 
 
 def test_term_power_interaction():
@@ -306,3 +314,78 @@ def test_get_function_from_module():
     for name, fun in zip(NAMES, FUNS):
         f = get_function_from_module(name, env)
         assert f == fun
+
+
+def test_matrix_term_description():
+    """Materialize the selection once for both common and group-specific predictors."""
+    terms = {"sensors": iter(["z", "x"]), "unused": ["other"]}
+
+    model = model_description("y ~ sensors + (sensors | g)", terms=terms)
+
+    assert model.var_names == {"y", "z", "x", "g"}
+    for term in (model.common_terms[1], model.group_terms[1].expr):
+        (component,) = term.components
+        assert component.name == "sensors"
+        assert component.var_names == {"z", "x"}
+        assert component.columns == ("z", "x")
+
+
+def test_matrix_term_without_response():
+    """Resolve literal source names without reserving names used by modeling libraries."""
+    terms = {"mu": ("sigma", "x 1"), "sigma": ["z"], "common": ["x"], "group_specific": ["w"]}
+
+    model = model_description("0 + `mu` + common + group_specific", terms=terms)
+
+    assert model.response is None
+    assert model.var_names == {"sigma", "x 1", "x", "w"}
+
+
+def test_matrix_terms_require_mapping():
+    """Reject non-mapping declarations even if they are empty."""
+    with pytest.raises(TypeError, match="terms"):
+        model_description("x", terms=[])
+
+
+@pytest.mark.parametrize("name", ["", "a b", "1x", "class", "Intercept", 1])
+def test_invalid_matrix_term_name(name):
+    """Validate all matrix predictor names without inspecting data."""
+    with pytest.raises(ValueError, match="Invalid matrix term name"):
+        model_description("x", terms={name: ["z"]})
+
+
+@pytest.mark.parametrize(
+    "columns, error",
+    [
+        ("x", TypeError),
+        ({"x", "z"}, TypeError),
+        ({"x": 1}, TypeError),
+        (42, TypeError),
+        ([], ValueError),
+        (["x", "x"], ValueError),
+        ([""], ValueError),
+        (["x", 1], ValueError),
+    ],
+)
+def test_invalid_matrix_columns(columns, error):
+    """Each selection must contain distinct nonempty column names in an explicit order."""
+    with pytest.raises(error, match="sensors"):
+        model_description("sensors", terms={"sensors": columns})
+
+
+@pytest.mark.parametrize(
+    "formula", ["sensors ~ x", "y ~ (1 | sensors)", "y ~ (x | g:sensors)", "sensors[level]"]
+)
+def test_invalid_matrix_term_use(formula):
+    """Reject matrix responses, grouping factors and level selections before fitting."""
+    with pytest.raises(ValueError, match="sensors"):
+        model_description(formula, terms={"sensors": ["z", "x"]})
+
+
+def test_matrix_term_selection_identity():
+    """The source column order distinguishes models using the same predictor name."""
+    terms = {"sensors": ["z", "x"]}
+
+    model = model_description("sensors + sensors", terms=terms)
+
+    assert model == model_description("sensors", terms=terms)
+    assert model != model_description("sensors", terms={"sensors": ["x", "z"]})
