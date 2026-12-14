@@ -13,7 +13,7 @@
 ### model_description { #formulae.model_description.model_description }
 
 ```python
-model_description.model_description(formula)
+model_description.model_description(formula, *, terms=None)
 ```
 
 Interpret model formula and obtain a model description.
@@ -28,8 +28,23 @@ model interpreted from the formula.
 
 :   A string with a model description in formula language.
 
+<code>[**terms**]{.parameter-name} [:]{.parameter-annotation-sep} [[mapping](`mapping`)]{.parameter-annotation} [ = ]{.parameter-default-sep} [None]{.parameter-default}</code>
+
+:   Map each matrix predictor to an ordered collection of column names, such as a list, tuple, or pandas Index. Predictor names must be Python identifiers other than keywords or `Intercept`. Each selected column must contain real numeric values. Only selections used in the formula contribute to `var_names`. Defaults to `None`.
+
 #### Returns {.doc-section .doc-section-returns}
 
-<code>[]{.parameter-name} [:]{.parameter-annotation-sep} [An object of class `Model` with an internal description of the model.]{.parameter-annotation}</code>
+<code>[**model**]{.parameter-name} [:]{.parameter-annotation-sep} [[Model](`formulae.terms.terms.Model`)]{.parameter-annotation}</code>
 
-:   
+:   The internal description of the model.
+
+#### Examples {.doc-section .doc-section-examples}
+
+```python
+>>> from formulae import model_description
+>>> model = model_description("y ~ sensors", terms={"sensors": ["z", "x"]})
+>>> sorted(model.var_names)
+['x', 'y', 'z']
+>>> model.common_terms[1].components[0].columns
+('z', 'x')
+```

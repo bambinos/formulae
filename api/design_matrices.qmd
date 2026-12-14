@@ -1,7 +1,15 @@
 # design_matrices { #formulae.design_matrices }
 
 ```python
-design_matrices(formula, data, na_action='drop', env=0, extra_namespace=None)
+design_matrices(
+    formula,
+    data,
+    na_action='drop',
+    env=0,
+    extra_namespace=None,
+    *,
+    terms=None,
+)
 ```
 
 Parse and materialize a model formula into a `DesignMatrices`.
@@ -31,8 +39,28 @@ the design matrices for both the common and group specific effects.
 
 :   Additional user supplied transformations to include in the environment where the formula is evaluated. Defaults to `None`.
 
+<code>[**terms**]{.parameter-name} [:]{.parameter-annotation-sep} [[mapping](`mapping`)]{.parameter-annotation} [ = ]{.parameter-default-sep} [None]{.parameter-default}</code>
+
+:   Map each matrix predictor to the names of distinct real numeric columns in `data`, in the desired order. Lists, tuples and pandas Index objects are supported. Predictor names must be Python identifiers other than keywords or `Intercept`. A predictor used in the formula cannot share its name with a data column. Matrix predictors can appear in interactions and as group-specific slopes. Defaults to `None`.
+
 ## Returns {.doc-section .doc-section-returns}
 
 <code>[**design**]{.parameter-name} [:]{.parameter-annotation-sep} [[DesignMatrices](`formulae.matrices.DesignMatrices`)]{.parameter-annotation}</code>
 
 :   An instance of `DesignMatrices` that contains the design matrix or matrices described by `formula`.
+
+## Examples {.doc-section .doc-section-examples}
+
+```python
+>>> import pandas as pd
+>>> from formulae import design_matrices
+>>> data = pd.DataFrame({"y": [1, 2], "x": [10, 20], "z": [2, 3]})
+>>> design = design_matrices("y ~ sensors", data, terms={"sensors": ["z", "x"]})
+>>> design.common["sensors"].tolist()
+[[2, 10], [3, 20]]
+>>> design.common.terms["sensors"].labels
+['z', 'x']
+>>> new = pd.DataFrame({"x": [80], "z": [11]})
+>>> design.common.evaluate_new_data(new)["sensors"].tolist()
+[[11, 80]]
+```

@@ -76,7 +76,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-587c61ba64f3a5504c4d52d930310e48.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-fa7e3c85fae98f93cbd4163a2025e2c5.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-7f428d454c6acfe8c366dfd2bcd1ee96.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -313,6 +313,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul class="collapse">
   <li><a href="#parameters" id="toc-parameters" class="nav-link" data-scroll-target="#parameters">Parameters</a></li>
   <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
+  <li><a href="#examples" id="toc-examples" class="nav-link" data-scroll-target="#examples">Examples</a></li>
   </ul></li>
   </ul>
 </nav>
@@ -325,7 +326,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <section id="formulae.design_matrices" class="level1">
 <h1>design_matrices</h1>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>design_matrices(formula, data, na_action<span class="op">=</span><span class="st">'drop'</span>, env<span class="op">=</span><span class="dv">0</span>, extra_namespace<span class="op">=</span><span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>design_matrices(</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    formula,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    data,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    na_action<span class="op">=</span><span class="st">'drop'</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    env<span class="op">=</span><span class="dv">0</span>,</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    extra_namespace<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    terms<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Parse and materialize a model formula into a <code>DesignMatrices</code>.</p>
 <p>A <code>DesignMatrices</code> object contains objects representing the response and the design matrices for both the common and group specific effects.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
@@ -351,6 +360,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <dd>
 <p>Additional user supplied transformations to include in the environment where the formula is evaluated. Defaults to <code>None</code>.</p>
 </dd>
+<dt><code><span class="parameter-name"><strong>terms</strong></span> <span class="parameter-annotation-sep">:</span> <span class="parameter-annotation"><code>mapping</code></span> <span class="parameter-default-sep">=</span> <span class="parameter-default">None</span></code></dt>
+<dd>
+<p>Map each matrix predictor to the names of distinct real numeric columns in <code>data</code>, in the desired order. Lists, tuples and pandas Index objects are supported. Predictor names must be Python identifiers other than keywords or <code>Intercept</code>. A predictor used in the formula cannot share its name with a data column. Matrix predictors can appear in interactions and as group-specific slopes. Defaults to <code>None</code>.</p>
+</dd>
 </dl>
 </section>
 <section id="returns" class="level2 doc-section doc-section-returns">
@@ -361,6 +374,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>An instance of <code>DesignMatrices</code> that contains the design matrix or matrices described by <code>formula</code>.</p>
 </dd>
 </dl>
+</section>
+<section id="examples" class="level2 doc-section doc-section-examples">
+<h2 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">from</span> formulae <span class="im">import</span> design_matrices</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> data <span class="op">=</span> pd.DataFrame({<span class="st">"y"</span>: [<span class="dv">1</span>, <span class="dv">2</span>], <span class="st">"x"</span>: [<span class="dv">10</span>, <span class="dv">20</span>], <span class="st">"z"</span>: [<span class="dv">2</span>, <span class="dv">3</span>]})</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> design <span class="op">=</span> design_matrices(<span class="st">"y ~ sensors"</span>, data, terms<span class="op">=</span>{<span class="st">"sensors"</span>: [<span class="st">"z"</span>, <span class="st">"x"</span>]})</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> design.common[<span class="st">"sensors"</span>].tolist()</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>[[<span class="dv">2</span>, <span class="dv">10</span>], [<span class="dv">3</span>, <span class="dv">20</span>]]</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> design.common.terms[<span class="st">"sensors"</span>].labels</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>[<span class="st">'z'</span>, <span class="st">'x'</span>]</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> new <span class="op">=</span> pd.DataFrame({<span class="st">"x"</span>: [<span class="dv">80</span>], <span class="st">"z"</span>: [<span class="dv">11</span>]})</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> design.common.evaluate_new_data(new)[<span class="st">"sensors"</span>].tolist()</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>[[<span class="dv">11</span>, <span class="dv">80</span>]]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 
 
 </section>
