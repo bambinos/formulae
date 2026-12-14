@@ -331,6 +331,9 @@ class GroupEffectsMatrix:
         to correctly handle the new data passed and the terms here.
     terms : dict
         A dictionary that holds all the group specific terms. The keys are given by the term names.
+    factors_with_new_levels : tuple
+        Names of grouping factors with levels absent from the original fit, even when
+        evaluating new data on a previous prediction.
     """
 
     def __init__(self, terms):
@@ -364,7 +367,6 @@ class GroupEffectsMatrix:
         self.design_matrix = sparse.hstack([term.data for term in self.terms.values()])
         start = 0
         for term in self.terms.values():
-            # All terms have two columns
             delta = term.data.shape[1]
             self.slices[term.name] = slice(start, start + delta)
             start += delta
@@ -406,21 +408,11 @@ class GroupEffectsMatrix:
             delta = term_matrix.shape[1]
             matrices_to_stack.append(term_matrix)
 
-            slice_original = self.slices[term.name]
-            slice_new = slice(start, start + delta)
-
-            slice_w_original = get_slice_width(slice_original)
-            slice_w_new = get_slice_width(slice_new)
-
-            # If the width of the slices differ, there's a new column, thus a new group.
-            if slice_w_original != slice_w_new and term.factor.name not in factors_with_new_levels:
+            # The term retains its fitted width even when self is a previous prediction.
+            if delta > term.data.shape[1] and term.factor.name not in factors_with_new_levels:
                 factors_with_new_levels.append(term.factor.name)
 
-            # Always store the new slice.
-            # It may be affected even when there are no new groups for this group-specific term
-            # because there are other group-specific terms with a new column
-            new_instance.slices[term.name] = slice_new
-
+            new_instance.slices[term.name] = slice(start, start + delta)
             start += delta
 
         new_instance.factors_with_new_levels = tuple(factors_with_new_levels)
@@ -615,7 +607,7 @@ def wrapify(string: str, width: int = 100):
 
 
 def slice_to_column(s: slice):
-    if s.stop - s.start > 1:
+    if get_slice_width(s) > 1:
         return f"columns: {s.start}:{s.stop}"
     else:
         return f"column: {s.start}"

@@ -500,6 +500,23 @@ def test_matrix_term_unseen_group(sensor_design, monkeypatch):
     np.testing.assert_array_equal(group["sensors|g"].toarray(), [[0, 0, 0, 0, 11, 80]])
 
 
+@pytest.mark.parametrize("level, expected_factors", [("c", ("g",)), ("a", ())])
+def test_chained_group_predictions(sensor_design, monkeypatch, level, expected_factors):
+    """Chained predictions identify unseen groups relative to the original fit."""
+    monkeypatch.setattr(config, "EVAL_UNSEEN_CATEGORIES", "silent")
+    fitted = sensor_design.group
+    unseen = pd.DataFrame({"x": [80], "z": [11], "g": ["c"]})
+    new = pd.DataFrame({"x": [90], "z": [13], "g": [level]})
+
+    direct = fitted.evaluate_new_data(new)
+    chained = fitted.evaluate_new_data(unseen).evaluate_new_data(new)
+
+    assert chained.factors_with_new_levels == expected_factors
+    assert chained.slices == direct.slices
+    assert str(chained) == str(direct)
+    np.testing.assert_array_equal(chained.design_matrix.toarray(), direct.design_matrix.toarray())
+
+
 @pytest.mark.parametrize(
     "data, message",
     [
