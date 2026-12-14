@@ -29,6 +29,10 @@ The sub-matrix that corresponds to a specific group effect can be accessed by
 
 :   A dictionary that holds all the group specific terms. The keys are given by the term names.
 
+<code>[**factors_with_new_levels**]{.parameter-name} [:]{.parameter-annotation-sep} [[tuple](`tuple`)]{.parameter-annotation}</code>
+
+:   Names of grouping factors with levels absent from the original fit, even when evaluating new data on a previous prediction.
+
 ## Methods
 
 | Name | Description |
