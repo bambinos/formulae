@@ -4,6 +4,16 @@
 
 ### New features
 
+### Maintenance and fixes
+
+### Documentation
+
+### Deprecation
+
+## 0.10.0
+
+### New features
+
 - Add the `terms` argument to `model_description()` and `design_matrices()` to group
   ordered numeric columns into a single named predictor. Interactions, group-specific
   slopes and predictions preserve the selected column order.
@@ -12,10 +22,6 @@
 
 - Fix `GroupEffectsMatrix.evaluate_new_data()` so chained predictions identify
   new grouping levels relative to the original fit.
-
-### Documentation
-
-### Deprecation
 
 ## 0.9.0
 
