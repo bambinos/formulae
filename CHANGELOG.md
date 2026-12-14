@@ -10,6 +10,9 @@
 
 ### Maintenance and fixes
 
+- Fix `GroupEffectsMatrix.evaluate_new_data()` so chained predictions identify
+  new grouping levels relative to the original fit.
+
 ### Documentation
 
 ### Deprecation
