@@ -8,6 +8,8 @@ from scipy import sparse
 
 from .environment import Environment
 from .model_description import model_description
+from .terms import Term
+from .terms.variable import MatrixVariable
 from .utils import flatten_list
 
 _log = logging.getLogger("formulae")
@@ -462,12 +464,7 @@ class GroupEffectsMatrix:
             has_levels = hasattr(term.expr, "levels") and term.expr.levels is not None
             groups = term.groups
             term_slice = self.slices[name]
-            term_slice_width = get_slice_width(term_slice)
-            levels_n = len(term.expr.levels) if has_levels else 1
-            if term_slice_width != len(groups) * levels_n:  # Has extra groups
-                assert (
-                    term_slice_width == len(groups) + levels_n
-                ), "It should only have one extra group"
+            if term.factor.name in self.factors_with_new_levels:
                 groups = groups + ["__NEW_FACTOR_GROUP__"]
             content = [f"kind: {term.kind}", f"groups: {groups}"]
             if has_levels:
@@ -482,7 +479,7 @@ class GroupEffectsMatrix:
         return msg
 
 
-def design_matrices(formula, data, na_action="drop", env=0, extra_namespace=None):
+def design_matrices(formula, data, na_action="drop", env=0, extra_namespace=None, *, terms=None):
     """Parse and materialize a model formula into a `DesignMatrices`.
 
     A `DesignMatrices` object contains objects representing the response and
@@ -505,12 +502,33 @@ def design_matrices(formula, data, na_action="drop", env=0, extra_namespace=None
     extra_namespace : dict
         Additional user supplied transformations to include in the environment where the formula
         is evaluated. Defaults to `None`.
+    terms : mapping, optional
+        Map each matrix predictor to the names of distinct real numeric columns in
+        `data`, in the desired order. Lists, tuples and pandas Index objects are supported.
+        Predictor names must be Python identifiers other than keywords or `Intercept`.
+        A predictor used in the formula cannot share its name with a data column.
+        Matrix predictors can appear in interactions and as group-specific slopes.
+        Defaults to `None`.
 
     Returns
     -------
     design : DesignMatrices
         An instance of `DesignMatrices` that contains the design matrix or matrices described by
         `formula`.
+
+    Examples
+    --------
+    >>> import pandas as pd
+    >>> from formulae import design_matrices
+    >>> data = pd.DataFrame({"y": [1, 2], "x": [10, 20], "z": [2, 3]})
+    >>> design = design_matrices("y ~ sensors", data, terms={"sensors": ["z", "x"]})
+    >>> design.common["sensors"].tolist()
+    [[2, 10], [3, 20]]
+    >>> design.common.terms["sensors"].labels
+    ['z', 'x']
+    >>> new = pd.DataFrame({"x": [80], "z": [11]})
+    >>> design.common.evaluate_new_data(new)["sensors"].tolist()
+    [[11, 80]]
     """
 
     if not isinstance(formula, str):
@@ -533,7 +551,18 @@ def design_matrices(formula, data, na_action="drop", env=0, extra_namespace=None
     env = Environment.capture(env, reference=1)
     env = env.with_outer_namespace(extra_namespace)
 
-    description = model_description(formula)
+    description = model_description(formula, terms=terms)
+
+    # Check only the predictors that survived formula resolution, before subsetting data.
+    if terms:
+        components = description.common_components
+        for term in description.group_terms:
+            if isinstance(term.expr, Term):
+                components.extend(term.expr.components)
+
+        for component in components:
+            if isinstance(component, MatrixVariable) and component.name in data.columns:
+                raise ValueError(f"Matrix term '{component.name}' is also a data column.")
 
     # Incomplete rows are calculated using columns involved in model formula only
     cols_to_select = description.var_names.intersection(set(data.columns))

@@ -1,6 +1,7 @@
 # pylint: disable=invalid-name
 from formulae.terms import Variable, Call, Term, Intercept, NegatedIntercept, Response
 from formulae.terms.call_resolver import CallResolver
+from formulae.terms.variable import MatrixVariable
 
 
 class ResolverError(Exception):
@@ -10,8 +11,9 @@ class ResolverError(Exception):
 class Resolver:
     """Visitor that walks through the AST and returns a model description"""
 
-    def __init__(self, expr):
+    def __init__(self, expr, terms=None):
         self.expr = expr
+        self.terms = terms or {}
 
     def resolve(self):
         return self.expr.accept(self)
@@ -62,11 +64,16 @@ class Resolver:
         return Term(Call(CallResolver(expr).resolve()))
 
     def visitVariableExpr(self, expr):
-        if expr.level:
-            level = expr.level.value
-        else:
-            level = None
-        return Term(Variable(expr.name.lexeme, level))
+        level = expr.level.value if expr.level else None
+        return self._variable(expr.name.lexeme, level)
+
+    def _variable(self, name, level=None):
+        # Resolve matrix terms here so the model knows its source columns before evaluation.
+        if name in self.terms:
+            if level is not None:
+                raise ValueError(f"Cannot select a level of matrix term '{name}'.")
+            return Term(MatrixVariable(name, self.terms[name]))
+        return Term(Variable(name, level))
 
     def visitLiteralExpr(self, expr):
         if expr.value == 0:
@@ -78,4 +85,4 @@ class Resolver:
 
     def visitQuotedNameExpr(self, expr):
         # Quoted names don't accept levels yet.
-        return Term(Variable(expr.expression.lexeme[1:-1]))
+        return self._variable(expr.expression.lexeme[1:-1])

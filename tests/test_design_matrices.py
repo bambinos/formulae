@@ -1226,3 +1226,164 @@ def test_add_and_remove_intercept_works():
         np.asarray(dm.common),
         np.array([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0], [1.0, 1.0], [1.0, 1.0]]),
     )
+
+
+@pytest.fixture
+def sensor_data():
+    return pd.DataFrame(
+        {"y": [1, 2, 3, 4], "x": [10, 20, 30, 40], "z": [2, 3, 5, 7], "g": list("abab")}
+    )
+
+
+@pytest.fixture
+def sensor_slopes():
+    """Expected z and x slopes for group a, followed by those for group b."""
+    return [[2, 10, 0, 0], [0, 0, 3, 20], [5, 30, 0, 0], [0, 0, 7, 40]]
+
+
+def test_matrix_term(sensor_data):
+    """Keep a single named slice with one label per source column."""
+    columns = ["z", "x"]
+    original = sensor_data.copy()
+
+    common = design_matrices("y ~ sensors", sensor_data, terms={"sensors": columns}).common
+
+    assert list(common.terms) == ["Intercept", "sensors"]
+    assert common.slices["sensors"] == slice(1, 3)
+    term = common.terms["sensors"]
+    assert term.kind == "numeric"
+    assert term.var_names == {"x", "z"}
+    assert term.labels == ["z", "x"]
+    assert list(common.as_dataframe()) == ["Intercept", "z", "x"]
+    np.testing.assert_array_equal(common["sensors"], sensor_data[["z", "x"]])
+    assert columns == ["z", "x"]
+    pd.testing.assert_frame_equal(sensor_data, original)
+
+
+def test_matrix_term_from_index():
+    """Keep all 50 selected columns in Index order without an intercept."""
+    data = pd.DataFrame(np.arange(150).reshape(3, 50), columns=[f"x{i}" for i in range(50)])
+    columns = data.filter(regex="^x").columns[::-1]
+
+    common = design_matrices("0 + sensors", data, terms={"sensors": columns}).common
+
+    assert list(common.terms) == ["sensors"]
+    assert common.terms["sensors"].labels == list(columns)
+    np.testing.assert_array_equal(common.design_matrix, data[columns])
+
+
+def test_matrix_term_categorical_interaction(sensor_data, sensor_slopes):
+    """The matrix columns vary fastest within each level of a full contrast."""
+    terms = {"sensors": ["z", "x"]}
+
+    common = design_matrices("y ~ 0 + g:sensors", sensor_data, terms=terms).common
+
+    assert list(common.terms) == ["g:sensors"]
+    assert list(common.as_dataframe()) == ["g[a]:z", "g[a]:x", "g[b]:z", "g[b]:x"]
+    assert common.terms["g:sensors"].levels == ["a, z", "a, x", "b, z", "b, x"]
+    np.testing.assert_array_equal(common["g:sensors"], sensor_slopes)
+
+
+def test_matrix_term_full_interaction(sensor_data):
+    """Including main effects reduces the categorical contrast for the interaction."""
+    terms = {"sensors": ["z", "x"]}
+
+    common = design_matrices("y ~ g * sensors", sensor_data, terms=terms).common
+
+    assert list(common.terms) == ["Intercept", "g", "sensors", "g:sensors"]
+    assert list(common.as_dataframe()) == ["Intercept", "g[b]", "z", "x", "g[b]:z", "g[b]:x"]
+    np.testing.assert_array_equal(
+        common.design_matrix,
+        [[1, 0, 2, 10, 0, 0], [1, 1, 3, 20, 3, 20], [1, 0, 5, 30, 0, 0], [1, 1, 7, 40, 7, 40]],
+    )
+
+
+def test_matrix_term_numeric_interaction(sensor_data):
+    """Keep source names and generated column indices in numeric interactions."""
+    data = sensor_data.assign(w=[1, -1, 0, 2])
+    terms = {"sensors": ["z", "x"]}
+
+    common = design_matrices("y ~ w:sensors + sensors:poly(w, 2)", data, terms=terms).common
+
+    assert common.terms["w:sensors"].labels == ["w:z", "w:x"]
+    assert common.terms["w:sensors"].levels == ["z", "x"]
+    np.testing.assert_array_equal(common["w:sensors"], [[2, 10], [-3, -20], [0, 0], [14, 80]])
+    assert common.terms["sensors:poly(w, 2)"].levels == ["z, 0", "z, 1", "x, 0", "x, 1"]
+
+
+def test_matrix_term_group_slopes(sensor_data, sensor_slopes):
+    """Adding common slopes and a group intercept preserves the group slope block."""
+    terms = {"sensors": ["z", "x"]}
+
+    group = design_matrices("y ~ (0 + sensors | g)", sensor_data, terms=terms).group
+    design = design_matrices("y ~ sensors + (sensors | g)", sensor_data, terms=terms)
+
+    assert list(group.terms) == ["sensors|g"]
+    assert group.terms["sensors|g"].labels == ["z|g[a]", "x|g[a]", "z|g[b]", "x|g[b]"]
+    assert "__NEW_FACTOR_GROUP__" not in str(group)
+    np.testing.assert_array_equal(group["sensors|g"].toarray(), sensor_slopes)
+
+    assert list(design.group.terms) == ["1|g", "sensors|g"]
+    assert design.group.slices["sensors|g"] == slice(2, 6)
+    np.testing.assert_array_equal(design.group["sensors|g"].toarray(), sensor_slopes)
+    np.testing.assert_array_equal(design.common["sensors"], sensor_data[["z", "x"]])
+
+
+@pytest.mark.parametrize(
+    "action, expected, response",
+    [
+        ("drop", [[2, 10], [5, 30]], [1, 3]),
+        ("pass", [[2, 10], [np.nan, 20], [5, 30], [7, np.nan]], [1, 2, 3, 4]),
+    ],
+)
+def test_matrix_term_missing_values(sensor_data, action, expected, response):
+    """Apply the missing data policy only to columns used by the formula."""
+    data = sensor_data.assign(z=pd.array([2, None, 5, 7], dtype="Int64"), unused=np.nan)
+    data.loc[3, "x"] = np.nan
+    terms = {"sensors": ["z", "x"], "other": ["unused"]}
+
+    design = design_matrices("y ~ sensors", data, na_action=action, terms=terms)
+
+    np.testing.assert_array_equal(design.common["sensors"], expected)
+    np.testing.assert_array_equal(design.response.design_matrix, response)
+
+
+def test_matrix_term_missing_values_error(sensor_data):
+    """Missing values in matrix slopes count towards incomplete rows."""
+    sensor_data.loc[1, "x"] = np.nan
+
+    with pytest.raises(ValueError, match="1 incomplete"):
+        design_matrices("y ~ (sensors | g)", sensor_data, "error", terms={"sensors": ["x", "z"]})
+
+
+@pytest.mark.parametrize("formula", ["y ~ sensors", "y ~ (g:sensors | y)"])
+def test_matrix_term_name_conflict(sensor_data, formula):
+    """Detect ambiguous matrix names before discarding unrelated data columns."""
+    data = sensor_data.assign(sensors=0)
+
+    with pytest.raises(ValueError, match="sensors"):
+        design_matrices(formula, data, terms={"sensors": ["z", "x"]})
+
+
+def test_matrix_term_environment(sensor_data):
+    """Keep positional arguments, caller functions and extra transforms with or without terms."""
+
+    def transform(x):
+        return x + 1
+
+    def build(formula, **kwargs):
+        return design_matrices(
+            formula, sensor_data, "drop", 1, {"square": np.square}, **kwargs
+        ).common
+
+    formula = "y ~ transform(x) + square(z)"
+    terms = {"sensors": ["z", "x"], "other": ["x"], "g": ["absent"]}
+
+    original = build(formula)
+    empty = build(formula, terms={})
+    common = build(formula + " + sensors + other", terms=terms)
+
+    np.testing.assert_array_equal(empty.design_matrix, original.design_matrix)
+    np.testing.assert_array_equal(common["transform(x)"], sensor_data[["x"]] + 1)
+    np.testing.assert_array_equal(common["square(z)"], sensor_data[["z"]] ** 2)
+    np.testing.assert_array_equal(common["other"], sensor_data[["x"]])
