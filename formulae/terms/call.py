@@ -70,6 +70,27 @@ class Call:  # pylint: disable=too-many-instance-attributes
         return visitor.visitCallTerm(self)
 
     @property
+    def callee(self):
+        """Return the resolved function or the fitted transformation instance.
+
+        Use this object to read function metadata or learned parameters.
+        `call.callee` on the underlying expression holds the function name,
+        while `kind` describes the result of the call.
+
+        Examples
+        --------
+        >>> from formulae import design_matrices
+        >>> data = pd.DataFrame({"x": [2, 4]})
+        >>> common = design_matrices("center(x)", data).common
+        >>> component = common.terms["center(x)"].components[0]
+        >>> float(component.callee.mean)
+        3.0
+        """
+        if self.call.stateful_transform is not None:
+            return self.call.stateful_transform
+        return get_function_from_module(self.call.callee, self.env)
+
+    @property
     def var_names(self):
         """Return the set of variable names referenced by the call.
 
@@ -299,11 +320,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
         if argument in self.call.kwargs:
             return self.call.kwargs[argument]
 
-        callee = self.call.stateful_transform
-        if callee is None:
-            callee = get_function_from_module(self.call.callee, self.env)
-
-        bound = inspect.signature(callee).bind(*self.call.args, **self.call.kwargs)
+        bound = inspect.signature(self.callee).bind(*self.call.args, **self.call.kwargs)
         expression = bound.arguments[argument]
         if isinstance(expression, (tuple, dict)):
             raise ValueError("Select a single argument by position or keyword.")

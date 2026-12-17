@@ -181,12 +181,52 @@ def test_get_variadic_arguments():
         omitted.get_argument(3)
 
 
+def test_callee_metadata():
+    """Expose metadata from a custom function independently of its result kind."""
+
+    def double(x):
+        return 2 * x
+
+    double.units = "meters"
+    data = pd.DataFrame({"x": [1, 3]})
+    response = design_matrices("double(x) ~ 1", data).response
+    component = response.term.term.components[0]
+
+    assert component.callee is double
+    assert component.callee.units == "meters"
+    assert component.kind == "numeric"
+
+
+def test_fitted_callee():
+    """Reuse the fitted instance for parameter selection and inspecting learned levels."""
+    instances = []
+
+    class Grouped:
+        __stateful_transform__ = True
+
+        def __init__(self):
+            instances.append(self)
+
+        def __call__(self, values, by):
+            self.levels = sorted(by.unique())
+            return values
+
+    data = pd.DataFrame({"x": [1, 3], "g": ["b", "a"]})
+    response = design_matrices("Grouped(x, g) ~ 1", data).response
+    component = response.term.term.components[0]
+
+    assert component.get_argument("by").variable_name == "g"
+    assert component.callee.levels == ["a", "b"]
+    assert instances == [component.callee]
+
+
 def test_get_argument_without_signature():
     """Select an index or explicit keyword even for a NumPy ufunc."""
     data = pd.DataFrame({"x": [1, 3]})
     response = design_matrices("np.maximum(x, 2, where=True) ~ 1", data).response
     component = response.term.term.components[0]
 
+    assert component.callee is np.maximum
     assert component.get_argument(0).var_names == {"x"}
     assert component.evaluate_argument("where", data) is True
 

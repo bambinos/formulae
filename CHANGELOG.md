@@ -10,6 +10,7 @@
   direct names and literals from computed values.
 - Add `Call.argument_data_names()` to report which names in an argument came
   from columns at fit time.
+- Expose `Call.callee` for function metadata and fitted transformation state.
 
 ### Maintenance and fixes
 
