@@ -737,7 +737,7 @@ class GroupSpecificTerm:
                     value = value.data
 
             values.append(np.asarray(value))
-            codes.append(pd.Categorical(value, categories=component.levels).codes)
+            codes.append(pd.Index(component.levels).get_indexer(value))
             missing.append(np.asarray(pd.isna(value), dtype=bool))
 
         missing = np.logical_or.reduce(missing)  # missing[0] | missing[1] | ...

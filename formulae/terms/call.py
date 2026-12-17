@@ -355,7 +355,7 @@ class Call:
         difference = new_data_levels - original_levels
 
         if not difference:
-            idxs = pd.Categorical(x, categories=self.levels).codes
+            idxs = pd.Index(self.levels).get_indexer(x)
             return self.contrast_matrix.matrix[idxs]
 
         if config["EVAL_UNSEEN_CATEGORIES"] == "error":
@@ -369,7 +369,7 @@ class Call:
         # in there with all zeros.
 
         # pandas uses '-1' for unseen levels
-        idxs_original = pd.Categorical(x, categories=self.levels).codes
+        idxs_original = pd.Index(self.levels).get_indexer(x)
         idxs_modified = np.copy(idxs_original)
         idxs_modified[idxs_original == -1] = 0
         contribution = self.contrast_matrix.matrix[idxs_modified]
