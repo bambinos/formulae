@@ -4,6 +4,16 @@
 
 ### New features
 
+### Maintenance and fixes
+
+### Documentation
+
+### Deprecation
+
+## 0.11.0
+
+### New features
+
 - Expose `var_names` on each call argument, including nested expressions.
   Literal values no longer add an empty string to the set of names.
 - Add `Call.evaluate_argument()` to evaluate a single argument on new data by
@@ -13,10 +23,10 @@
 
 - Evaluate the `trials` expression in `proportion()`, `prop()` and `p()` on new data,
   including when passed by name. Prediction only requires the inputs to `trials`.
-
-### Documentation
-
-### Deprecation
+- Avoid pandas deprecation warnings when evaluating unseen categories and new
+  groups while preserving the fitted column order.
+- Support NumPy's `dtype` and `copy` arguments when converting response, common
+  and group-specific matrices to arrays.
 
 ## 0.10.0
 
