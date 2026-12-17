@@ -85,8 +85,31 @@ def test_named_argument_var_names():
     names = component.call.kwargs["trials"].var_names
 
     assert names == {"n", "extra"}
-    assert names.intersection(data.columns) == {"n"}
+    assert component.argument_data_names("trials") == {"n"}
     np.testing.assert_array_equal(component.value[:, 1], [5, 6])
+
+
+def test_argument_data_names():
+    """Include both fitted columns even when the environment defines the same names."""
+    data = pd.DataFrame({"y": [1, 2], "n": [3, 4], "extra": [1, 3]})
+    response = design_matrices(
+        "prop(y, n + extra) ~ 1", data, extra_namespace={"n": 100, "extra": 2}
+    ).response
+    component = response.term.term.components[0]
+
+    assert component.argument_data_names(1) == {"n", "extra"}
+    assert component.argument_data_names("successes") == {"y"}
+    np.testing.assert_array_equal(response.design_matrix[:, 1], [4, 7])
+
+
+def test_direct_environment_name():
+    """A direct name can refer to the environment instead of a column."""
+    data = pd.DataFrame({"y": [1, 2]})
+    response = design_matrices("prop(y, total) ~ 1", data, extra_namespace={"total": 3}).response
+    component = response.term.term.components[0]
+
+    assert component.get_argument("trials").variable_name == "total"
+    assert component.argument_data_names("trials") == set()
 
 
 def test_get_argument_preserves_nested_state():
@@ -111,6 +134,7 @@ def test_get_argument_preserves_nested_state():
     assert expression.var_names == {"n"}
     assert expression.variable_name is None
     assert not expression.is_literal
+    assert component.argument_data_names("weights") == {"n"}
     assert calls == ["record", "weighted"]
 
     result = component.evaluate_argument("weights", pd.DataFrame({"n": [7, 8, 9]}))

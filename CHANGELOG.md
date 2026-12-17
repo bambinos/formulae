@@ -8,6 +8,8 @@
   without evaluating the call.
 - Expose `variable_name` and `is_literal` on argument expressions to distinguish
   direct names and literals from computed values.
+- Add `Call.argument_data_names()` to report which names in an argument came
+  from columns at fit time.
 
 ### Maintenance and fixes
 
