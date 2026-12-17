@@ -59,13 +59,32 @@ def test_proportion_trials_on_new_data(formula, fitted, expected):
     np.testing.assert_array_equal(trials, expected)
 
 
+@pytest.mark.parametrize("formula, component_type", [("y", Variable), ("center(y)", Call)])
+def test_response_component(formula, component_type):
+    """Expose the original fitted component for either form of response."""
+    data = pd.DataFrame({"y": [1, 2]})
+
+    response = design_matrices(f"{formula} ~ 1", data).response
+
+    assert isinstance(response.component, component_type)
+    assert response.component is response.term.term.components[0]
+
+
+def test_response_rejects_multiple_components():
+    """Reject a compound response instead of picking one component."""
+    data = pd.DataFrame({"y": [1, 2], "x": [3, 4]})
+
+    with pytest.raises(ValueError, match="only one component"):
+        design_matrices("y:x ~ 1", data)
+
+
 def test_argument_data_names_preserve_fit():
     """Keep fitted column names as new columns take precedence over environment values."""
     data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
     response = design_matrices(
         "prop(y, n + extra) ~ 1", data, extra_namespace={"extra": 2}
     ).response
-    component = response.term.term.components[0]
+    component = response.component
     new = pd.DataFrame({"n": [7, 8]})
 
     trials = response.evaluate_new_data(new)

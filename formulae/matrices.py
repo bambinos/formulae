@@ -128,6 +128,17 @@ class ResponseMatrix:
         self.kind = None
         self.levels = None  # Not None for categorical variables
 
+    @property
+    def component(self):
+        """Return the single variable or call that defines the response.
+
+        A simple name such as `y` yields a `Variable`. A function such as
+        `prop(y, n)` yields a `Call`, even when its result has multiple columns.
+        Formulae rejects response terms with multiple components.
+        """
+        (component,) = self.term.term.components
+        return component
+
     def evaluate(self, data, env):
         """Evaluates `self.term` inside the data mask provided by `data` and
         updates `self.design_matrix` and `self.name`.

@@ -309,7 +309,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
         >>> from formulae import design_matrices
         >>> data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
         >>> response = design_matrices("prop(y, n + 2) ~ 1", data).response
-        >>> component = response.term.term.components[0]
+        >>> component = response.component
         >>> component.get_argument("trials") is component.get_argument(1)
         True
         >>> component.get_argument("trials").var_names
@@ -347,7 +347,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
         >>> response = design_matrices(
         ...     "prop(y, n + extra) ~ 1", data, extra_namespace={"extra": 2}
         ... ).response
-        >>> component = response.term.term.components[0]
+        >>> component = response.component
         >>> sorted(component.get_argument("trials").var_names)
         ['extra', 'n']
         >>> component.argument_data_names("trials")
@@ -383,7 +383,7 @@ class Call:  # pylint: disable=too-many-instance-attributes
         >>> from formulae import design_matrices
         >>> data = pd.DataFrame({"y": [1, 2], "n": [3, 4]})
         >>> response = design_matrices("prop(y, n + 2) ~ 1", data).response
-        >>> component = response.term.term.components[0]
+        >>> component = response.component
         >>> component.evaluate_argument("trials", pd.DataFrame({"n": [5, 6]})).tolist()
         [7, 8]
         """
