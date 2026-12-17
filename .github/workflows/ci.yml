@@ -7,11 +7,17 @@ on:
     paths:
       - "formulae/**"
       - "tests/**"
+      - "pyproject.toml"
+      - ".pre-commit-config.yaml"
+      - ".github/workflows/**"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "formulae/**"
       - "tests/**"
+      - "pyproject.toml"
+      - ".pre-commit-config.yaml"
+      - ".github/workflows/**"
 
 jobs:
   test:
