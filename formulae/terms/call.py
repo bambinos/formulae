@@ -1,3 +1,4 @@
+import inspect
 import sys
 import warnings
 
@@ -9,6 +10,7 @@ from pandas.api.types import is_numeric_dtype, is_string_dtype
 from formulae.categorical import ENCODINGS, CategoricalBox, Treatment
 from formulae.config import config
 from formulae.environment import Environment
+from formulae.terms.call_resolver import get_function_from_module
 from formulae.transforms import TRANSFORMS, Proportion, Offset
 from formulae.utils import is_categorical_dtype
 
@@ -247,6 +249,52 @@ class Call:
             raise ValueError("offset() cannot be used as a response term.")
         self.value = offset.eval()
 
+    def evaluate_argument(self, argument, data):
+        """Evaluate one argument of a fitted call on new data.
+
+        The expression uses the original environment and any state learned by
+        nested transformations. The other arguments and the outer function
+        are skipped.
+
+        Parameters
+        ----------
+        argument : int or str
+            Zero-based positional index or keyword supplied in the formula.
+            A positional argument can also be selected by parameter name when
+            the callable exposes a Python signature.
+        data : pd.DataFrame
+            New observations for the selected argument.
+
+        Returns
+        -------
+        object
+            The expression's value. A scalar remains a scalar.
+
+        Examples
+        --------
+        >>> from formulae import design_matrices
+        >>> data = pd.DataFrame({"y": [1, 2], "n": [3, 4]})
+        >>> response = design_matrices("prop(y, n + 2) ~ 1", data).response
+        >>> component = response.term.term.components[0]
+        >>> component.evaluate_argument("trials", pd.DataFrame({"n": [5, 6]})).tolist()
+        [7, 8]
+        """
+        if isinstance(argument, int):
+            expression = self.call.args[argument]
+        elif argument in self.call.kwargs:
+            expression = self.call.kwargs[argument]
+        else:
+            callee = self.call.stateful_transform
+            if callee is None:
+                callee = get_function_from_module(self.call.callee, self.env)
+
+            bound = inspect.signature(callee).bind(*self.call.args, **self.call.kwargs)
+            expression = bound.arguments[argument]
+            if isinstance(expression, (tuple, dict)):
+                raise ValueError("Select a single argument by position or keyword.")
+
+        return expression.eval(data, self.env)
+
     def eval_new_data(self, data_mask):
         """Evaluates the function call with new data.
 
@@ -353,8 +401,7 @@ class Call:
         return result
 
     def eval_new_data_proportion(self, data_mask):
-        trials = self.call.args[1] if len(self.call.args) > 1 else self.call.kwargs["trials"]
-        values = trials.eval(data_mask, self.env)
+        values = self.evaluate_argument("trials", data_mask)
         return Proportion.validate_trials(values, len(data_mask))
 
     @property

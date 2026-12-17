@@ -6,6 +6,8 @@
 
 - Expose `var_names` on each call argument, including nested expressions.
   Literal values no longer add an empty string to the set of names.
+- Add `Call.evaluate_argument()` to evaluate a single argument on new data by
+  position or name, reusing the fitted state of nested transformations.
 
 ### Maintenance and fixes
 

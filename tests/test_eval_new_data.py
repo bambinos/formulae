@@ -68,6 +68,75 @@ def test_proportion_invalid_trials_on_new_data():
         response.evaluate_new_data(pd.DataFrame({"n": [5]}))
 
 
+@pytest.mark.parametrize("argument", [1, "weights"])
+def test_evaluate_positional_argument(argument):
+    """Evaluate a positional argument by index or name with the original state and environment."""
+
+    def weighted(y, weights):
+        return y * weights
+
+    data = pd.DataFrame({"y": [1, 2], "w": [2, 4]})
+    response = design_matrices(
+        "weighted(y, factor * center(w)) ~ 1", data, extra_namespace={"factor": 2}
+    ).response
+    component = response.term.term.components[0]
+
+    result = component.evaluate_argument(argument, pd.DataFrame({"w": [4, 7, 9]}))
+
+    np.testing.assert_array_equal(result, [2, 8, 12])
+
+
+def test_evaluate_keyword_argument():
+    """Evaluate a keyword argument without evaluating any of the response columns."""
+
+    def counts(*columns, n):
+        return np.column_stack((*columns, n))
+
+    data = pd.DataFrame({"y1": [1, 2], "y2": [2, 1], "total": [3, 3]})
+    response = design_matrices("counts(y1, y2, n=total + 1) ~ 1", data).response
+    component = response.term.term.components[0]
+
+    result = component.evaluate_argument("n", pd.DataFrame({"total": [7]}))
+
+    np.testing.assert_array_equal(result, [8])
+
+
+def test_evaluate_scalar_argument():
+    """Select a scalar by position without inspecting the NumPy function's signature."""
+    data = pd.DataFrame({"x": [1, 3]})
+    response = design_matrices("np.maximum(x, 5 + 5) ~ 1", data).response
+    component = response.term.term.components[0]
+
+    result = component.evaluate_argument(1, pd.DataFrame(index=range(3)))
+
+    assert result == 10
+
+
+def test_evaluate_variadic_argument():
+    """Require an individual position when a parameter collects multiple arguments."""
+
+    def counts(*columns):
+        return np.column_stack(columns)
+
+    data = pd.DataFrame({"y1": [1, 2], "y2": [2, 1]})
+    response = design_matrices("counts(y1, y2) ~ 1", data).response
+    component = response.term.term.components[0]
+
+    with pytest.raises(ValueError, match="Select a single argument"):
+        component.evaluate_argument("columns", data)
+
+
+def test_evaluate_stateful_call_argument():
+    """Resolve the parameter of a fitted callable without applying its transformation."""
+    data = pd.DataFrame({"x": [0, 4]})
+    common = design_matrices("scale(center(x))", data).common
+    component = common.terms["scale(center(x))"].components[0]
+
+    result = component.evaluate_argument("x", pd.DataFrame({"x": [5, 8]}))
+
+    np.testing.assert_array_equal(result, [3, 6])
+
+
 def test_term_new_data_numeric():
     data = pd.DataFrame({"x": [10, 10, 10]})
     var_expr = Parser(Scanner("x").scan(False)).parse()
