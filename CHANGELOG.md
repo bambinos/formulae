@@ -11,6 +11,7 @@
 - Add `Call.argument_data_names()` to report which names in an argument came
   from columns at fit time.
 - Expose `Call.callee` for function metadata and fitted transformation state.
+- Access the fitted response variable or call with `ResponseMatrix.component`.
 
 ### Maintenance and fixes
 

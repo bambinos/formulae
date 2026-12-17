@@ -95,7 +95,7 @@ def test_argument_data_names():
     response = design_matrices(
         "prop(y, n + extra) ~ 1", data, extra_namespace={"n": 100, "extra": 2}
     ).response
-    component = response.term.term.components[0]
+    component = response.component
 
     assert component.argument_data_names(1) == {"n", "extra"}
     assert component.argument_data_names("successes") == {"y"}
@@ -106,7 +106,7 @@ def test_direct_environment_name():
     """A direct name can refer to the environment instead of a column."""
     data = pd.DataFrame({"y": [1, 2]})
     response = design_matrices("prop(y, total) ~ 1", data, extra_namespace={"total": 3}).response
-    component = response.term.term.components[0]
+    component = response.component
 
     assert component.get_argument("trials").variable_name == "total"
     assert component.argument_data_names("trials") == set()
@@ -126,7 +126,7 @@ def test_get_argument_preserves_nested_state():
 
     data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
     response = design_matrices("weighted(y, record(center(n))) ~ 1", data).response
-    component = response.term.term.components[0]
+    component = response.component
 
     expression = component.get_argument("weights")
 
@@ -147,7 +147,7 @@ def test_get_reordered_keywords():
     """Resolve explicit keywords independently of their order."""
     data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
     response = design_matrices("p(trials=n, successes=y) ~ 1", data).response
-    component = response.term.term.components[0]
+    component = response.component
 
     assert component.get_argument("successes").var_names == {"y"}
     assert component.get_argument("trials").var_names == {"n"}
@@ -162,8 +162,8 @@ def test_get_variadic_arguments():
         return np.column_stack(columns)
 
     data = pd.DataFrame({"a": [1], "b": [2]})
-    omitted = design_matrices("counts(b, a, b) ~ 1", data).response.term.term.components[0]
-    explicit = design_matrices("counts(a, n=None) ~ 1", data).response.term.term.components[0]
+    omitted = design_matrices("counts(b, a, b) ~ 1", data).response.component
+    explicit = design_matrices("counts(a, n=None) ~ 1", data).response.component
 
     expressions = [omitted.get_argument(i) for i in range(3)]
 
@@ -190,7 +190,7 @@ def test_callee_metadata():
     double.units = "meters"
     data = pd.DataFrame({"x": [1, 3]})
     response = design_matrices("double(x) ~ 1", data).response
-    component = response.term.term.components[0]
+    component = response.component
 
     assert component.callee is double
     assert component.callee.units == "meters"
@@ -213,7 +213,7 @@ def test_fitted_callee():
 
     data = pd.DataFrame({"x": [1, 3], "g": ["b", "a"]})
     response = design_matrices("Grouped(x, g) ~ 1", data).response
-    component = response.term.term.components[0]
+    component = response.component
 
     assert component.get_argument("by").variable_name == "g"
     assert component.callee.levels == ["a", "b"]
@@ -224,7 +224,7 @@ def test_get_argument_without_signature():
     """Select an index or explicit keyword even for a NumPy ufunc."""
     data = pd.DataFrame({"x": [1, 3]})
     response = design_matrices("np.maximum(x, 2, where=True) ~ 1", data).response
-    component = response.term.term.components[0]
+    component = response.component
 
     assert component.callee is np.maximum
     assert component.get_argument(0).var_names == {"x"}
@@ -241,7 +241,7 @@ def test_argument_evaluation_error():
 
     data = pd.DataFrame({"x": [1]})
     response = design_matrices("I(check(x)) ~ 1", data).response
-    component = response.term.term.components[0]
+    component = response.component
 
     with pytest.raises(KeyError, match="negative input"):
         component.evaluate_argument("x", pd.DataFrame({"x": [-1]}))
