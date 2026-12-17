@@ -65,10 +65,14 @@ quartodoc:
         - terms.NegatedIntercept
         - terms.Response
         - terms.Model
-        - terms.call_resolver.LazyValue
-        - terms.call_resolver.LazyVariable
-        - terms.call_resolver.LazyOperator
-        - terms.call_resolver.LazyCall
+        - name: terms.call_resolver.LazyValue
+          include_inherited: true
+        - name: terms.call_resolver.LazyVariable
+          include_inherited: true
+        - name: terms.call_resolver.LazyOperator
+          include_inherited: true
+        - name: terms.call_resolver.LazyCall
+          include_inherited: true
 
 metadata-files:
   - api/_sidebar.yml

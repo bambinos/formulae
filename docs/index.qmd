@@ -40,6 +40,58 @@ Or install the development version directly from GitHub:
 pip install git+https://github.com/bambinos/formulae.git
 ```
 
+## Inspecting a fitted call
+
+A response exposes its fitted variable or call through `response.component`.
+For a call, `get_argument()` selects an expression without running any functions.
+Use a positional index or the parameter name, even if the formula supplied the
+argument by position. The `component.callee` property gives you the resolved
+function or fitted transformation instance. For example, after fitting
+`center(x)`, `component.callee.mean` holds the original mean.
+
+```python
+import pandas as pd
+from formulae import design_matrices
+
+data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
+response = design_matrices(
+    "prop(y, n + extra) ~ 1", data, extra_namespace={"extra": 2}
+).response
+component = response.component
+trials = component.get_argument("trials")
+
+assert trials is component.get_argument(1)
+assert trials.var_names == {"n", "extra"}
+assert component.argument_data_names("trials") == {"n"}
+assert trials.variable_name is None
+assert not trials.is_literal
+```
+
+A direct reference such as `n` has `variable_name == "n"`, even if the name
+comes from the environment. A literal such as `-5` or `None` has `is_literal`
+set to `True`. Looking up an omitted parameter in the function signature raises
+`KeyError`. For functions without an inspectable signature, use indices or
+explicit keywords. Iterate over `component.call.args` to keep the order and
+repetitions of positional arguments.
+
+Use `evaluate_argument()` to compute just one argument with the fitted state
+of any nested transformations. New columns take precedence over the environment
+without changing the set of columns recorded at fit time.
+
+```python
+new = pd.DataFrame({"n": [7, 8]})
+assert component.evaluate_argument("trials", new).tolist() == [9, 10]
+assert response.evaluate_new_data(new.assign(extra=100)).tolist() == [107, 108]
+assert component.argument_data_names("trials") == {"n"}
+
+observed = new.assign(y=[2, 3])
+assert response.evaluate_response(observed).tolist() == [[2, 9], [3, 10]]
+```
+
+For proportions, `evaluate_new_data()` requires only the inputs for the trial
+counts. Use `evaluate_response()` for the complete response in the same form
+as `response.design_matrix`.
+
 ## History, related projects, and credits
 
 Formulae was built to provide Bambi with a concise syntax for mixed-effects models.
