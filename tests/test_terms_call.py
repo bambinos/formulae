@@ -3,6 +3,7 @@ import pytest
 import numpy as np
 import pandas as pd
 
+from formulae import design_matrices
 from formulae.environment import Environment
 from formulae.parser import Parser
 from formulae.scanner import Scanner
@@ -52,6 +53,98 @@ def test_named_argument_var_names():
     assert names == {"n", "extra"}
     assert names.intersection(data.columns) == {"n"}
     np.testing.assert_array_equal(component.value[:, 1], [5, 6])
+
+
+def test_get_argument_preserves_nested_state():
+    """Select the fitted expression without running either function again."""
+    calls = []
+
+    def record(x):
+        calls.append("record")
+        return x
+
+    def weighted(y, weights):
+        calls.append("weighted")
+        return y * weights
+
+    data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
+    response = design_matrices("weighted(y, record(center(n))) ~ 1", data).response
+    component = response.term.term.components[0]
+
+    expression = component.get_argument("weights")
+
+    assert expression is component.get_argument(1)
+    assert expression.var_names == {"n"}
+    assert calls == ["record", "weighted"]
+
+    result = component.evaluate_argument("weights", pd.DataFrame({"n": [7, 8, 9]}))
+
+    np.testing.assert_array_equal(result, [3, 4, 5])
+    assert calls == ["record", "weighted", "record"]
+
+
+def test_get_reordered_keywords():
+    """Resolve explicit keywords independently of their order."""
+    data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
+    response = design_matrices("p(trials=n, successes=y) ~ 1", data).response
+    component = response.term.term.components[0]
+
+    assert component.get_argument("successes").var_names == {"y"}
+    assert component.get_argument("trials").var_names == {"n"}
+    with pytest.raises(IndexError):
+        component.get_argument(0)
+
+
+def test_get_variadic_arguments():
+    """Keep positional order and repetitions and distinguish omitted and explicit None."""
+
+    def counts(*columns, n=None):
+        return np.column_stack(columns)
+
+    data = pd.DataFrame({"a": [1], "b": [2]})
+    omitted = design_matrices("counts(b, a, b) ~ 1", data).response.term.term.components[0]
+    explicit = design_matrices("counts(a, n=None) ~ 1", data).response.term.term.components[0]
+
+    expressions = [omitted.get_argument(i) for i in range(3)]
+
+    assert expressions == omitted.call.args
+    assert [expr.var_names for expr in expressions] == [{"b"}, {"a"}, {"b"}]
+    assert explicit.get_argument("n").var_names == set()
+    assert explicit.evaluate_argument("n", data) is None
+    with pytest.raises(KeyError, match="n"):
+        omitted.get_argument("n")
+    with pytest.raises(KeyError, match="unknown"):
+        omitted.get_argument("unknown")
+    with pytest.raises(ValueError, match="Select a single argument"):
+        omitted.get_argument("columns")
+    with pytest.raises(IndexError):
+        omitted.get_argument(3)
+
+
+def test_get_argument_without_signature():
+    """Select an index or explicit keyword even for a NumPy ufunc."""
+    data = pd.DataFrame({"x": [1, 3]})
+    response = design_matrices("np.maximum(x, 2, where=True) ~ 1", data).response
+    component = response.term.term.components[0]
+
+    assert component.get_argument(0).var_names == {"x"}
+    assert component.evaluate_argument("where", data) is True
+
+
+def test_argument_evaluation_error():
+    """Propagate errors raised inside a selected argument."""
+
+    def check(x):
+        if x.min() < 0:
+            raise KeyError("negative input")
+        return x
+
+    data = pd.DataFrame({"x": [1]})
+    response = design_matrices("I(check(x)) ~ 1", data).response
+    component = response.term.term.components[0]
+
+    with pytest.raises(KeyError, match="negative input"):
+        component.evaluate_argument("x", pd.DataFrame({"x": [-1]}))
 
 
 def test_call_str():

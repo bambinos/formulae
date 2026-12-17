@@ -4,6 +4,9 @@
 
 ### New features
 
+- Add `Call.get_argument()` to inspect the expression used by `evaluate_argument()`
+  without evaluating the call.
+
 ### Maintenance and fixes
 
 ### Documentation
