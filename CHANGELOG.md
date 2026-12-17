@@ -4,6 +4,9 @@
 
 ### New features
 
+- Expose `var_names` on each call argument, including nested expressions.
+  Literal values no longer add an empty string to the set of names.
+
 ### Maintenance and fixes
 
 - Evaluate the `trials` expression in `proportion()`, `prop()` and `p()` on new data,

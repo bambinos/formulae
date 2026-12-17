@@ -15,6 +15,45 @@ def call(expr):
     return Call(CallResolver(Parser(Scanner(expr).scan(False)).parse()).resolve())
 
 
+@pytest.mark.parametrize(
+    "expression, expected",
+    [
+        ("10", set()),
+        ("n", {"n"}),
+        ("n + 2", {"n"}),
+        ("n + extra", {"n", "extra"}),
+        ("n + n", {"n"}),
+        ("np.maximum(n, extra)", {"n", "extra"}),
+        ("5 + 5", set()),
+        ("f(-n, bound=g(`my column`), label='text')", {"n", "my column"}),
+    ],
+)
+def test_argument_var_names(expression, expected):
+    """Collect distinct names from a positional argument without evaluating the call."""
+    component = call(f"prop(y, {expression})")
+
+    names = component.call.args[1].var_names
+
+    assert names == expected
+    assert component.var_names == component.call.var_names == {"y"} | expected
+
+
+def test_named_argument_var_names():
+    """Include environment references and prefer matching data columns during evaluation."""
+    component = call("prop(y, trials=n + extra)")
+    component.is_response = True
+    data = pd.DataFrame({"y": [1, 2], "n": [3, 4]})
+    env = Environment([{"n": 100, "extra": 2}])
+
+    component.set_type(data, env)
+    component.set_data()
+    names = component.call.kwargs["trials"].var_names
+
+    assert names == {"n", "extra"}
+    assert names.intersection(data.columns) == {"n"}
+    np.testing.assert_array_equal(component.value[:, 1], [5, 6])
+
+
 def test_call_str():
 
     assert str(call("f(x)")) == "Call(f(x))"
