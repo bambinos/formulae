@@ -15,6 +15,12 @@ from .utils import flatten_list
 _log = logging.getLogger("formulae")
 
 
+def _as_array(matrix, dtype, copy):
+    if copy is None:
+        return np.asarray(matrix, dtype=dtype)
+    return np.array(matrix, dtype=dtype, copy=copy)
+
+
 class DesignMatrices:
     """A wrapper of the response, the common, and group specific effects.
 
@@ -174,8 +180,8 @@ class ResponseMatrix:
         data = pd.DataFrame(self.design_matrix, columns=self.term.term.labels)
         return data
 
-    def __array__(self):
-        return self.design_matrix
+    def __array__(self, dtype=None, copy=None):
+        return _as_array(self.design_matrix, dtype, copy)
 
     def __repr__(self):
         return self.__str__()
@@ -310,8 +316,8 @@ class CommonEffectsMatrix:
             raise ValueError(f"'{term}' is not a valid term name")
         return self.design_matrix[:, self.slices[term]]
 
-    def __array__(self):
-        return self.design_matrix
+    def __array__(self, dtype=None, copy=None):
+        return _as_array(self.design_matrix, dtype, copy)
 
     def __repr__(self):
         return self.__str__()
@@ -466,8 +472,10 @@ class GroupEffectsMatrix:
             raise ValueError(f"'{term}' is not a valid term name")
         return self.design_matrix[:, self.slices[term]]
 
-    def __array__(self):
-        return self.design_matrix.todense()
+    def __array__(self, dtype=None, copy=None):
+        if copy is False:
+            raise ValueError("Converting a sparse group matrix to a dense array requires a copy.")
+        return np.asarray(self.design_matrix.toarray(), dtype=dtype)
 
     def __repr__(self):
         return self.__str__()

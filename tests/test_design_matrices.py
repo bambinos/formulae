@@ -123,6 +123,34 @@ def test_group_specific_intercept_only(data):
     assert dm.common == None
 
 
+@pytest.mark.parametrize("name", ["response", "common"])
+def test_dense_matrix_array_conversion(data, name):
+    """Share dense data by default and honor explicit NumPy copy and dtype requests."""
+    matrix = getattr(design_matrices("y ~ x1", data), name)
+
+    view = np.asarray(matrix)
+    copied = np.array(matrix, copy=True)
+    converted = np.asarray(matrix, dtype=np.float32)
+
+    assert np.shares_memory(view, matrix.design_matrix)
+    assert not np.shares_memory(copied, matrix.design_matrix)
+    np.testing.assert_array_equal(copied, matrix.design_matrix)
+    assert converted.dtype == np.float32
+    np.testing.assert_array_equal(converted, matrix.design_matrix.astype(np.float32))
+
+
+def test_group_matrix_array_conversion(data):
+    """Densify group effects in the requested dtype only when copying is allowed."""
+    group = design_matrices("y ~ (1 | g)", data).group
+
+    converted = np.asarray(group, dtype=np.float32)
+
+    assert converted.dtype == np.float32
+    np.testing.assert_array_equal(converted, group.design_matrix.toarray())
+    with pytest.raises(ValueError, match="requires a copy"):
+        group.__array__(copy=False)
+
+
 def test_common_predictor(data):
     dm = design_matrices("y ~ x1", data)
     assert list(dm.common.terms) == ["Intercept", "x1"]
