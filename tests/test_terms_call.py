@@ -39,6 +39,40 @@ def test_argument_var_names(expression, expected):
     assert component.var_names == component.call.var_names == {"y"} | expected
 
 
+@pytest.mark.parametrize(
+    "text, variable_name, is_literal, names",
+    [
+        ("n", "n", False, {"n"}),
+        ("`my column`", "my column", False, {"my column"}),
+        ("n + 2", None, False, {"n"}),
+        ("-n", None, False, {"n"}),
+        ("center(n)", None, False, {"n"}),
+        ("np.max(n)", None, False, {"n"}),
+        ("10", None, True, set()),
+        ("-5", None, True, set()),
+        ("+2.5", None, True, set()),
+        ("-(+2)", None, True, set()),
+        ("None", None, True, set()),
+        ("'text'", None, True, set()),
+        ("True", None, True, set()),
+        ("-True", None, False, set()),
+        ("+'text'", None, False, set()),
+        ("5 + 5", None, False, set()),
+        ("-(5 + 5)", None, False, set()),
+        ("f(1)", None, False, set()),
+    ],
+)
+def test_argument_syntax(text, variable_name, is_literal, names):
+    """Classify argument syntax without resolving names or computing values."""
+    component = call(f"f({text})")
+
+    expression = component.get_argument(0)
+
+    assert expression.variable_name == variable_name
+    assert expression.is_literal is is_literal
+    assert expression.var_names == names
+
+
 def test_named_argument_var_names():
     """Include environment references and prefer matching data columns during evaluation."""
     component = call("prop(y, trials=n + extra)")
@@ -75,6 +109,8 @@ def test_get_argument_preserves_nested_state():
 
     assert expression is component.get_argument(1)
     assert expression.var_names == {"n"}
+    assert expression.variable_name is None
+    assert not expression.is_literal
     assert calls == ["record", "weighted"]
 
     result = component.evaluate_argument("weights", pd.DataFrame({"n": [7, 8, 9]}))
@@ -109,7 +145,7 @@ def test_get_variadic_arguments():
 
     assert expressions == omitted.call.args
     assert [expr.var_names for expr in expressions] == [{"b"}, {"a"}, {"b"}]
-    assert explicit.get_argument("n").var_names == set()
+    assert explicit.get_argument("n").is_literal
     assert explicit.evaluate_argument("n", data) is None
     with pytest.raises(KeyError, match="n"):
         omitted.get_argument("n")

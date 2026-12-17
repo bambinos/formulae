@@ -265,6 +265,11 @@ class Call:
             The expression used by `evaluate_argument()`, including the fitted
             state of any nested transformations. To enumerate positional expressions
             in order, including duplicates, iterate over `component.call.args`.
+            Use `variable_name` for a direct name (including a quoted name) and
+            `var_names` for all referenced names. For example, `n + 2` references
+            `n` but has `variable_name=None`. The `is_literal` flag includes
+            `None` and signed numbers like `-5`. Calls and binary expressions
+            such as `5 + 5` are never literals.
 
         Raises
         ------

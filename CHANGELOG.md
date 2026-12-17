@@ -6,6 +6,8 @@
 
 - Add `Call.get_argument()` to inspect the expression used by `evaluate_argument()`
   without evaluating the call.
+- Expose `variable_name` and `is_literal` on argument expressions to distinguish
+  direct names and literals from computed values.
 
 ### Maintenance and fixes
 
