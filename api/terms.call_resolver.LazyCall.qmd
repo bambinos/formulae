@@ -13,6 +13,10 @@ To evaluate these functions we don't create a string representing Python code an
 run it. We take care of all the steps of the evaluation to make sure all the possibly nested
 stateful transformations are handled correctly.
 
+Each expression in `args` and `kwargs` has a `var_names` property. For example,
+in `prop(y, trials=np.maximum(n, extra))`, `call.kwargs["trials"].var_names`
+returns `{"n", "extra"}`. With positional arguments, use `call.args[1].var_names`.
+
 ## Parameters {.doc-section .doc-section-parameters}
 
 <code>[**callee**]{.parameter-name} [:]{.parameter-annotation-sep} [[str](`str`)]{.parameter-annotation}</code>

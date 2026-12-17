@@ -32,6 +32,7 @@ Response matrix for a model.
 | --- | --- |
 | [as_dataframe](#formulae.matrices.ResponseMatrix.as_dataframe) | Returns `self.design_matrix` as a pandas.DataFrame. |
 | [evaluate](#formulae.matrices.ResponseMatrix.evaluate) | Evaluates `self.term` inside the data mask provided by `data` and |
+| [evaluate_new_data](#formulae.matrices.ResponseMatrix.evaluate_new_data) | Evaluate the trial counts of a proportion response on new data. |
 
 ### as_dataframe { #formulae.matrices.ResponseMatrix.as_dataframe }
 
@@ -59,3 +60,35 @@ updates `self.design_matrix` and `self.name`.
 <code>[**env**]{.parameter-name} [:]{.parameter-annotation-sep} [[Environment](`formulae.environment.Environment`)]{.parameter-annotation}</code>
 
 :   The environment where values and functions are taken from.
+
+### evaluate_new_data { #formulae.matrices.ResponseMatrix.evaluate_new_data }
+
+```python
+matrices.ResponseMatrix.evaluate_new_data(data)
+```
+
+Evaluate the trial counts of a proportion response on new data.
+
+Only the `trials` expression is evaluated. The new data can omit the
+successes and predictors unless they also appear in `trials`.
+
+#### Parameters {.doc-section .doc-section-parameters}
+
+<code>[**data**]{.parameter-name} [:]{.parameter-annotation-sep} [[pd](`pandas`).[DataFrame](`pandas.DataFrame`)]{.parameter-annotation}</code>
+
+:   New observations.
+
+#### Returns {.doc-section .doc-section-returns}
+
+<code>[]{.parameter-name} [:]{.parameter-annotation-sep} [[np](`numpy`).[ndarray](`numpy.ndarray`)]{.parameter-annotation}</code>
+
+:   One trial count per observation.
+
+#### Examples {.doc-section .doc-section-examples}
+
+```python
+>>> data = pd.DataFrame({"y": [1, 2], "n": [3, 4], "x": [0, 1]})
+>>> response = design_matrices("prop(y, trials=n + 2) ~ x", data).response
+>>> response.evaluate_new_data(pd.DataFrame({"n": [5, 7, 9]}))
+array([ 7,  9, 11])
+```

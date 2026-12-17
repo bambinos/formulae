@@ -320,6 +320,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#formulae.terms.Call.eval_new_data" id="toc-formulae.terms.Call.eval_new_data" class="nav-link" data-scroll-target="#formulae.terms.Call.eval_new_data">eval_new_data</a></li>
   <li><a href="#formulae.terms.Call.eval_new_data_categoric" id="toc-formulae.terms.Call.eval_new_data_categoric" class="nav-link" data-scroll-target="#formulae.terms.Call.eval_new_data_categoric">eval_new_data_categoric</a></li>
   <li><a href="#formulae.terms.Call.eval_numeric" id="toc-formulae.terms.Call.eval_numeric" class="nav-link" data-scroll-target="#formulae.terms.Call.eval_numeric">eval_numeric</a></li>
+  <li><a href="#formulae.terms.Call.evaluate_argument" id="toc-formulae.terms.Call.evaluate_argument" class="nav-link" data-scroll-target="#formulae.terms.Call.evaluate_argument">evaluate_argument</a></li>
   <li><a href="#formulae.terms.Call.set_data" id="toc-formulae.terms.Call.set_data" class="nav-link" data-scroll-target="#formulae.terms.Call.set_data">set_data</a></li>
   <li><a href="#formulae.terms.Call.set_type" id="toc-formulae.terms.Call.set_type" class="nav-link" data-scroll-target="#formulae.terms.Call.set_type">set_type</a></li>
   </ul></li>
@@ -368,7 +369,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#formulae.terms.Call.var_names">var_names</a></td>
-<td>Returns the names of the variables involved in the call, not including the callee.</td>
+<td>Return the set of variable names referenced by the call.</td>
 </tr>
 </tbody>
 </table>
@@ -404,10 +405,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Finishes evaluation of a numeric call.</td>
 </tr>
 <tr class="even">
+<td><a href="#formulae.terms.Call.evaluate_argument">evaluate_argument</a></td>
+<td>Evaluate one argument of a fitted call on new data.</td>
+</tr>
+<tr class="odd">
 <td><a href="#formulae.terms.Call.set_data">set_data</a></td>
 <td>Finishes the evaluation of the call according to its type.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#formulae.terms.Call.set_type">set_type</a></td>
 <td>Evaluates function and determines the type of the result of the call.</td>
 </tr>
@@ -503,13 +508,50 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </dl>
 </section>
 </section>
-<section id="formulae.terms.Call.set_data" class="level3">
-<h3 class="anchored" data-anchor-id="formulae.terms.Call.set_data">set_data</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>terms.Call.set_data(spans_intercept<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Finishes the evaluation of the call according to its type.</p>
-<p>It does not support multi-level categoric responses yet. If <code>self.is_response</code> is <code>True</code> and the variable is of a categoric type, this method returns a 1d array of 0-1 instead of a matrix. # XTODO: Fix previous point In practice, it just completes the evaluation that started with <code>self.set_type()</code>.</p>
+<section id="formulae.terms.Call.evaluate_argument" class="level3">
+<h3 class="anchored" data-anchor-id="formulae.terms.Call.evaluate_argument">evaluate_argument</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>terms.Call.evaluate_argument(argument, data)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Evaluate one argument of a fitted call on new data.</p>
+<p>The expression uses the original environment and any state learned by nested transformations. The other arguments and the outer function are skipped.</p>
 <section id="parameters-4" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-4">Parameters</h4>
+<dl>
+<dt><code><span class="parameter-name"><strong>argument</strong></span> <span class="parameter-annotation-sep">:</span> <span class="parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#int">int</a> or <a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a></span></code></dt>
+<dd>
+<p>Zero-based positional index or keyword supplied in the formula. A positional argument can also be selected by parameter name when the callable exposes a Python signature.</p>
+</dd>
+<dt><code><span class="parameter-name"><strong>data</strong></span> <span class="parameter-annotation-sep">:</span> <span class="parameter-annotation"><a href="https://pandas.pydata.org/docs/index.html#module-pandas">pd</a>.<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame">DataFrame</a></span></code></dt>
+<dd>
+<p>New observations for the selected argument.</p>
+</dd>
+</dl>
+</section>
+<section id="returns-3" class="level4 doc-section doc-section-returns">
+<h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-3">Returns</h4>
+<dl>
+<dt><code><span class="parameter-name"></span> <span class="parameter-annotation-sep">:</span> <span class="parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#object">object</a></span></code></dt>
+<dd>
+<p>The expression’s value. A scalar remains a scalar.</p>
+</dd>
+</dl>
+</section>
+<section id="examples" class="level4 doc-section doc-section-examples">
+<h4 class="doc-section doc-section-examples anchored" data-anchor-id="examples">Examples</h4>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">from</span> formulae <span class="im">import</span> design_matrices</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> data <span class="op">=</span> pd.DataFrame({<span class="st">"y"</span>: [<span class="dv">1</span>, <span class="dv">2</span>], <span class="st">"n"</span>: [<span class="dv">3</span>, <span class="dv">4</span>]})</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> response <span class="op">=</span> design_matrices(<span class="st">"prop(y, n + 2) ~ 1"</span>, data).response</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> component <span class="op">=</span> response.term.term.components[<span class="dv">0</span>]</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> component.evaluate_argument(<span class="st">"trials"</span>, pd.DataFrame({<span class="st">"n"</span>: [<span class="dv">5</span>, <span class="dv">6</span>]})).tolist()</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>[<span class="dv">7</span>, <span class="dv">8</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+</section>
+<section id="formulae.terms.Call.set_data" class="level3">
+<h3 class="anchored" data-anchor-id="formulae.terms.Call.set_data">set_data</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>terms.Call.set_data(spans_intercept<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Finishes the evaluation of the call according to its type.</p>
+<p>It does not support multi-level categoric responses yet. If <code>self.is_response</code> is <code>True</code> and the variable is of a categoric type, this method returns a 1d array of 0-1 instead of a matrix. # XTODO: Fix previous point In practice, it just completes the evaluation that started with <code>self.set_type()</code>.</p>
+<section id="parameters-5" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-5">Parameters</h4>
 <dl>
 <dt><code><span class="parameter-name"><strong>spans_intercept</strong></span> <span class="parameter-annotation-sep">:</span> <span class="parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="parameter-default-sep">=</span> <span class="parameter-default">False</span></code></dt>
 <dd>
@@ -520,11 +562,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="formulae.terms.Call.set_type" class="level3">
 <h3 class="anchored" data-anchor-id="formulae.terms.Call.set_type">set_type</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>terms.Call.set_type(data_mask, env)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>terms.Call.set_type(data_mask, env)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Evaluates function and determines the type of the result of the call.</p>
 <p>Evaluates the function call and sets the <code>.kind</code> property to <code>"numeric"</code> or <code>"categoric"</code> depending on the type of the result. It also stores the intermediate result of the evaluation in <code>._intermediate_data</code> to prevent us from computing the same thing more than once.</p>
-<section id="parameters-5" class="level4 doc-section doc-section-parameters">
-<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-5">Parameters</h4>
+<section id="parameters-6" class="level4 doc-section doc-section-parameters">
+<h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-6">Parameters</h4>
 <dl>
 <dt><code><span class="parameter-name"><strong>data_mask</strong></span> <span class="parameter-annotation-sep">:</span> <span class="parameter-annotation"><a href="https://pandas.pydata.org/docs/index.html#module-pandas">pd</a>.<a href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame">DataFrame</a></span></code></dt>
 <dd>

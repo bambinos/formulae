@@ -30,7 +30,7 @@ as `center(x)` or `scale(x)`. `center(x)` memorizes the value of the mean, and
 | Name | Description |
 | --- | --- |
 | [labels](#formulae.terms.Call.labels) | Obtain labels of the columns in the design matrix associated with this Call |
-| [var_names](#formulae.terms.Call.var_names) | Returns the names of the variables involved in the call, not including the callee. |
+| [var_names](#formulae.terms.Call.var_names) | Return the set of variable names referenced by the call. |
 
 ## Methods
 
@@ -41,6 +41,7 @@ as `center(x)` or `scale(x)`. `center(x)` memorizes the value of the mean, and
 | [eval_new_data](#formulae.terms.Call.eval_new_data) | Evaluates the function call with new data. |
 | [eval_new_data_categoric](#formulae.terms.Call.eval_new_data_categoric) | Evaluates the call with new data when the result of the call is categoric. |
 | [eval_numeric](#formulae.terms.Call.eval_numeric) | Finishes evaluation of a numeric call. |
+| [evaluate_argument](#formulae.terms.Call.evaluate_argument) | Evaluate one argument of a fitted call on new data. |
 | [set_data](#formulae.terms.Call.set_data) | Finishes the evaluation of the call according to its type. |
 | [set_type](#formulae.terms.Call.set_type) | Evaluates function and determines the type of the result of the call. |
 
@@ -148,6 +149,45 @@ and in `self.eval_new_data`.
 <code>[**result**]{.parameter-name} [:]{.parameter-annotation-sep} [[dict](`dict`)]{.parameter-annotation}</code>
 
 :   A dictionary with keys `"value"` and `"kind"`. The first contains the result of the evaluation, and the latter is equal to `"numeric"`.
+
+### evaluate_argument { #formulae.terms.Call.evaluate_argument }
+
+```python
+terms.Call.evaluate_argument(argument, data)
+```
+
+Evaluate one argument of a fitted call on new data.
+
+The expression uses the original environment and any state learned by
+nested transformations. The other arguments and the outer function
+are skipped.
+
+#### Parameters {.doc-section .doc-section-parameters}
+
+<code>[**argument**]{.parameter-name} [:]{.parameter-annotation-sep} [[int](`int`) or [str](`str`)]{.parameter-annotation}</code>
+
+:   Zero-based positional index or keyword supplied in the formula. A positional argument can also be selected by parameter name when the callable exposes a Python signature.
+
+<code>[**data**]{.parameter-name} [:]{.parameter-annotation-sep} [[pd](`pandas`).[DataFrame](`pandas.DataFrame`)]{.parameter-annotation}</code>
+
+:   New observations for the selected argument.
+
+#### Returns {.doc-section .doc-section-returns}
+
+<code>[]{.parameter-name} [:]{.parameter-annotation-sep} [[object](`object`)]{.parameter-annotation}</code>
+
+:   The expression's value. A scalar remains a scalar.
+
+#### Examples {.doc-section .doc-section-examples}
+
+```python
+>>> from formulae import design_matrices
+>>> data = pd.DataFrame({"y": [1, 2], "n": [3, 4]})
+>>> response = design_matrices("prop(y, n + 2) ~ 1", data).response
+>>> component = response.term.term.components[0]
+>>> component.evaluate_argument("trials", pd.DataFrame({"n": [5, 6]})).tolist()
+[7, 8]
+```
 
 ### set_data { #formulae.terms.Call.set_data }
 

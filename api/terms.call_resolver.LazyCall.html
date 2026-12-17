@@ -331,6 +331,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Deferred function call.</p>
 <p>This class represents a function that can be a stateful transform (a function with memory) whose arguments can also be stateful transforms.</p>
 <p>To evaluate these functions we don’t create a string representing Python code and let <code>eval()</code> run it. We take care of all the steps of the evaluation to make sure all the possibly nested stateful transformations are handled correctly.</p>
+<p>Each expression in <code>args</code> and <code>kwargs</code> has a <code>var_names</code> property. For example, in <code>prop(y, trials=np.maximum(n, extra))</code>, <code>call.kwargs["trials"].var_names</code> returns <code>{"n", "extra"}</code>. With positional arguments, use <code>call.args[1].var_names</code>.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <dl>

@@ -273,9 +273,16 @@ ul.task-list li input[type="checkbox"] {
 <h2 class="anchored" data-anchor-id="x.x-unreleased">0.X.X Unreleased</h2>
 <section id="new-features" class="level3">
 <h3 class="anchored" data-anchor-id="new-features">New features</h3>
+<ul>
+<li>Expose <code>var_names</code> on each call argument, including nested expressions. Literal values no longer add an empty string to the set of names.</li>
+<li>Add <code>Call.evaluate_argument()</code> to evaluate a single argument on new data by position or name, reusing the fitted state of nested transformations.</li>
+</ul>
 </section>
 <section id="maintenance-and-fixes" class="level3">
 <h3 class="anchored" data-anchor-id="maintenance-and-fixes">Maintenance and fixes</h3>
+<ul>
+<li>Evaluate the <code>trials</code> expression in <code>proportion()</code>, <code>prop()</code> and <code>p()</code> on new data, including when passed by name. Prediction only requires the inputs to <code>trials</code>.</li>
+</ul>
 </section>
 <section id="documentation" class="level3">
 <h3 class="anchored" data-anchor-id="documentation">Documentation</h3>
