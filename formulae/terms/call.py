@@ -15,7 +15,7 @@ from formulae.transforms import TRANSFORMS, Proportion, Offset
 from formulae.utils import is_categorical_dtype
 
 
-class Call:
+class Call:  # pylint: disable=too-many-instance-attributes
     """Call in a model term.
 
     This class and [Variable](`formulae.terms.Variable`) are the atomic components of a model term.
@@ -46,6 +46,7 @@ class Call:
         self.spans_intercept = None
         self.value = None
         self._intermediate_data = None
+        self._data_names = None
 
     def __hash__(self):
         return hash(self.call)
@@ -73,9 +74,8 @@ class Call:
         """Return the set of variable names referenced by the call.
 
         Each argument also exposes `var_names`. Names are resolved against the data
-        first and then the evaluation environment. Use
-        `argument.var_names.intersection(data.columns)` to select the names supplied
-        by a particular data frame.
+        first and then the evaluation environment. Use `argument_data_names()`
+        to identify the columns used when fitting an argument.
         """
         return self.call.var_names
 
@@ -113,6 +113,7 @@ class Call:
         else:
             raise ValueError(f"Call result is of an unrecognized type ({type(x)}).")
         self._intermediate_data = x
+        self._data_names = self.var_names.intersection(data_mask)
 
     def set_data(self, spans_intercept=False):
         """Finishes the evaluation of the call according to its type.
@@ -307,6 +308,37 @@ class Call:
         if isinstance(expression, (tuple, dict)):
             raise ValueError("Select a single argument by position or keyword.")
         return expression
+
+    def argument_data_names(self, argument):
+        """Return the data columns used to fit one argument.
+
+        Parameters
+        ----------
+        argument : int or str
+            Position or name passed to `get_argument()`.
+
+        Returns
+        -------
+        set of str
+            Names supplied by the original data. During evaluation, new columns
+            still take precedence over names in the environment.
+
+        Examples
+        --------
+        >>> from formulae import design_matrices
+        >>> data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
+        >>> response = design_matrices(
+        ...     "prop(y, n + extra) ~ 1", data, extra_namespace={"extra": 2}
+        ... ).response
+        >>> component = response.term.term.components[0]
+        >>> sorted(component.get_argument("trials").var_names)
+        ['extra', 'n']
+        >>> component.argument_data_names("trials")
+        {'n'}
+        """
+        if self._data_names is None:
+            raise ValueError("Fit the call before inspecting its data columns.")
+        return self.get_argument(argument).var_names.intersection(self._data_names)
 
     def evaluate_argument(self, argument, data):
         """Evaluate one argument of a fitted call on new data.

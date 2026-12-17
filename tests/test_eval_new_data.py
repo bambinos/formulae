@@ -59,6 +59,28 @@ def test_proportion_trials_on_new_data(formula, fitted, expected):
     np.testing.assert_array_equal(trials, expected)
 
 
+def test_argument_data_names_preserve_fit():
+    """Keep fitted column names as new columns take precedence over environment values."""
+    data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
+    response = design_matrices(
+        "prop(y, n + extra) ~ 1", data, extra_namespace={"extra": 2}
+    ).response
+    component = response.term.term.components[0]
+    new = pd.DataFrame({"n": [7, 8]})
+
+    trials = response.evaluate_new_data(new)
+    overridden = response.evaluate_new_data(new.assign(extra=100))
+
+    np.testing.assert_array_equal(trials, [9, 10])
+    np.testing.assert_array_equal(overridden, [107, 108])
+    assert component.get_argument("trials").var_names == {"n", "extra"}
+    assert component.argument_data_names("trials") == {"n"}
+
+    with pytest.raises(KeyError, match="n"):
+        response.evaluate_new_data(new.drop(columns="n"))
+    assert component.argument_data_names(1) == {"n"}
+
+
 def test_proportion_invalid_trials_on_new_data():
     """Reject fractional trial counts from an expression on new data."""
     data = pd.DataFrame({"y": [1, 2], "n": [4, 6]})
