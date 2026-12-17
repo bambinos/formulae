@@ -218,12 +218,18 @@ class Variable:
             variable.
         """
         new_data_levels = set(x)
-        original_levels = set(self.levels)
-        difference = new_data_levels - original_levels
+        levels = pd.Index(self.levels)
+        difference = new_data_levels - set(self.levels)
+
+        if self.is_response and self.reference is not None:
+            # A selected response level has a single binary indicator and no contrast matrix.
+            contrast = (levels == self.reference).astype(int)
+        else:
+            contrast = self.contrast_matrix.matrix
 
         if not difference:
-            idxs = pd.Index(self.levels).get_indexer(x)
-            return self.contrast_matrix.matrix[idxs]
+            idxs = levels.get_indexer(x)
+            return contrast[idxs]
 
         if config["EVAL_UNSEEN_CATEGORIES"] == "error":
             difference = [str(x) for x in difference]
@@ -236,10 +242,10 @@ class Variable:
         # in there with all zeros.
 
         # pandas uses '-1' for unseen levels
-        idxs_original = pd.Index(self.levels).get_indexer(x)
+        idxs_original = levels.get_indexer(x)
         idxs_modified = np.copy(idxs_original)
         idxs_modified[idxs_original == -1] = 0
-        contribution = self.contrast_matrix.matrix[idxs_modified]
+        contribution = contrast[idxs_modified]
         contribution[idxs_original == -1] = 0
 
         if config["EVAL_UNSEEN_CATEGORIES"] == "warning":
