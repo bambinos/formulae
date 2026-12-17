@@ -415,10 +415,12 @@ def test_eval_new_data_when_evaluated_false(data, data2):
         group.evaluate_new_data(data2)
 
 
-def test_eval_unseen_categories():
+@pytest.mark.parametrize("predictor", ["g", "C(g)"])
+def test_eval_unseen_categories(predictor):
+    """Apply the unseen-level policy to both variables and categorical calls."""
     df = pd.DataFrame({"x": np.arange(10), "g": list("abcde") * 2})
     df2 = pd.DataFrame({"g": list("abxz")})
-    dm = design_matrices("x ~ 0 + g", df)
+    dm = design_matrices(f"x ~ 0 + {predictor}", df)
 
     with pytest.raises(ValueError, match="not present in the original data set"):
         dm.common.evaluate_new_data(df2)
