@@ -103,9 +103,6 @@ pre-commit-setup = "pre-commit install"
 line-length = 100
 target-version = ["py313"]
 
-[tool.pytest.ini_options]
-addopts = "-p no:warnings"
-
 [tool.pylint.main]
 jobs = 0
 ignore = ["tests"]
