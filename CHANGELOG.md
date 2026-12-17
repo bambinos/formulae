@@ -6,6 +6,9 @@
 
 ### Maintenance and fixes
 
+- Evaluate the `trials` expression in `proportion()`, `prop()` and `p()` on new data,
+  including when passed by name. Prediction only requires the inputs to `trials`.
+
 ### Documentation
 
 ### Deprecation

@@ -362,17 +362,9 @@ class Call:
         return result
 
     def eval_new_data_proportion(self, data_mask):
-        if self._intermediate_data.trials_type == "constant":
-            # Return value passed in the second component
-            result = np.ones(len(data_mask.index)) * self.call.args[1].value
-        else:
-            # Extract name of the second component
-            name = self.call.args[1].name
-            values = data_mask[name]
-            if isinstance(values, pd.Series):
-                values = values.values
-            result = values
-        return result
+        trials = self.call.args[1] if len(self.call.args) > 1 else self.call.kwargs["trials"]
+        values = trials.eval(data_mask, self.env)
+        return Proportion.validate_trials(values, len(data_mask))
 
     @property
     def labels(self):
