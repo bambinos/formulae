@@ -78,6 +78,124 @@ def test_response_rejects_multiple_components():
         design_matrices("y:x ~ 1", data)
 
 
+def test_evaluate_proportion_response():
+    """Evaluate both proportion columns without changing trials-only prediction."""
+    data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
+    response = design_matrices("prop(y, n + 2) ~ 1", data).response
+    new = pd.DataFrame({"y": [2, 3], "n": [7, 9]})
+
+    result = response.evaluate_response(new)
+
+    np.testing.assert_array_equal(result, [[2, 9], [3, 11]])
+    np.testing.assert_array_equal(response.design_matrix, [[1, 5], [2, 7]])
+    np.testing.assert_array_equal(response.evaluate_new_data(new[["n"]]), [9, 11])
+
+
+@pytest.mark.parametrize(
+    "y, n, message",
+    [
+        (0.5, 2, "'successes' must be"),
+        (1, 2.5, "'trials' must be"),
+        (3, 2, "'successes' cannot be greater"),
+    ],
+)
+def test_evaluate_response_checks_proportions(y, n, message):
+    """Apply the original proportion validations to new observations."""
+    data = pd.DataFrame({"y": [1], "n": [3]})
+    response = design_matrices("p(trials=n, successes=y) ~ 1", data).response
+
+    with pytest.raises(ValueError, match=message):
+        response.evaluate_response(pd.DataFrame({"y": [y], "n": [n]}))
+
+
+def test_evaluate_numeric_response():
+    """Evaluate a simple response as a vector without requiring predictors."""
+    data = pd.DataFrame({"x": [1, 2], "y": [3, 5]})
+    response = design_matrices("y ~ x", data).response
+
+    result = response.evaluate_response(pd.DataFrame({"y": [7]}))
+
+    np.testing.assert_array_equal(result, [7])
+    np.testing.assert_array_equal(response.design_matrix, [3, 5])
+
+
+def test_evaluate_matrix_response():
+    """Reuse the fitted mean in a custom multicolumn response."""
+
+    def pair(x, y):
+        return np.column_stack((x, y))
+
+    data = pd.DataFrame({"x": [2, 4], "y": [5, 6]})
+    response = design_matrices("pair(center(x), y) ~ 1", data).response
+    new = pd.DataFrame({"x": [7], "y": [8]})
+
+    result = response.evaluate_response(new)
+
+    np.testing.assert_array_equal(result, [[4, 8]])
+    np.testing.assert_array_equal(response.design_matrix, [[-1, 5], [1, 6]])
+
+
+def test_evaluate_stateful_response():
+    """Retain the learned column order when the new data omit a level."""
+
+    class Indicators:
+        __stateful_transform__ = True
+
+        def __init__(self):
+            self.levels = None
+
+        def __call__(self, x):
+            if self.levels is None:
+                self.levels = list(x.unique())
+            return np.column_stack([x == level for level in self.levels]).astype(int)
+
+    data = pd.DataFrame({"y": ["b", "a"]})
+    response = design_matrices("Indicators(y) ~ 1", data).response
+    fitted = response.component.callee
+
+    result = response.evaluate_response(pd.DataFrame({"y": ["a"]}))
+
+    np.testing.assert_array_equal(result, [[0, 1]])
+    np.testing.assert_array_equal(response.design_matrix, [[1, 0], [0, 1]])
+    assert response.component.callee is fitted
+    assert fitted.levels == ["b", "a"]
+
+
+@pytest.mark.parametrize(
+    "formula, expected",
+    [
+        ("y", [[0, 1, 0], [1, 0, 0]]),
+        ("C(y)", [[0, 1, 0], [1, 0, 0]]),
+        ("y['b']", [1, 0]),
+    ],
+)
+def test_evaluate_categorical_response(formula, expected):
+    """Reuse the fitted categorical or binary encoding and reject unknown levels."""
+    data = pd.DataFrame({"y": ["c", "a", "b"]})
+    response = design_matrices(f"{formula} ~ 1", data).response
+    original = response.design_matrix.copy()
+    levels = response.component.levels.copy()
+
+    result = response.evaluate_response(pd.DataFrame({"y": ["b", "a"]}))
+
+    np.testing.assert_array_equal(result, expected)
+    np.testing.assert_array_equal(response.design_matrix, original)
+    assert response.component.levels == levels
+    with pytest.raises(ValueError, match="not present"):
+        response.evaluate_response(pd.DataFrame({"y": ["d"]}))
+
+
+def test_evaluate_binary_response_unseen(monkeypatch):
+    """Encode unseen categories as zero under the silent policy."""
+    monkeypatch.setattr(config, "EVAL_UNSEEN_CATEGORIES", "silent")
+    data = pd.DataFrame({"y": ["a", "b"]})
+    response = design_matrices("y['a'] ~ 1", data).response
+
+    result = response.evaluate_response(pd.DataFrame({"y": ["a", "c"]}))
+
+    np.testing.assert_array_equal(result, [1, 0])
+
+
 def test_argument_data_names_preserve_fit():
     """Keep fitted column names as new columns take precedence over environment values."""
     data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})

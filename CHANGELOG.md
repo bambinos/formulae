@@ -12,6 +12,8 @@
   from columns at fit time.
 - Expose `Call.callee` for function metadata and fitted transformation state.
 - Access the fitted response variable or call with `ResponseMatrix.component`.
+- Add `ResponseMatrix.evaluate_response()` to evaluate the full response on new
+  observations using the fitted transformations and encoding.
 
 ### Maintenance and fixes
 

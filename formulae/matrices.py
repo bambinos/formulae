@@ -112,7 +112,7 @@ class ResponseMatrix:
     Attributes
     ----------
     design_matrix : np.array
-        A 2-dimensional numpy array containing the values of the response.
+        The fitted response values as a vector or matrix.
     name : str
         The name of the response term.
     kind : str
@@ -159,11 +159,43 @@ class ResponseMatrix:
         self.design_matrix = self.term.term.data
         self.levels = self.term.term.levels
 
+    def evaluate_response(self, data):
+        """Evaluate the complete response using the fitted transformations and encoding.
+
+        Parameters
+        ----------
+        data : pd.DataFrame
+            New observations containing the inputs to the response.
+
+        Returns
+        -------
+        np.ndarray
+            Response values in the same representation as `design_matrix`.
+            Proportions have two columns, successes followed by trials.
+            Use `evaluate_new_data()` when only trial counts are needed.
+
+        Examples
+        --------
+        >>> data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
+        >>> response = design_matrices("prop(y, n + 2) ~ 1", data).response
+        >>> new = pd.DataFrame({"y": [2, 3], "n": [7, 9]})
+        >>> response.evaluate_response(new).tolist()
+        [[2, 9], [3, 11]]
+        >>> response.evaluate_new_data(new[["n"]]).tolist()
+        [9, 11]
+        """
+        component = self.component
+        if self.kind == "proportion":
+            proportion = component.call.eval(data, component.env)
+            return proportion.eval()
+        return component.eval_new_data(data)
+
     def evaluate_new_data(self, data):
         """Evaluate the trial counts of a proportion response on new data.
 
         Only the `trials` expression is evaluated. The new data can omit the
-        successes and predictors unless they also appear in `trials`.
+        successes and predictors unless they also appear in `trials`. To evaluate
+        both successes and trials, use `evaluate_response()`.
 
         Parameters
         ----------
