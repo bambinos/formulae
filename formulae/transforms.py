@@ -142,27 +142,41 @@ class Proportion:
     ----------
     successes : ndarray
         1D array containing data with `int` dtype.
-    trials : ndarray
-        1D array containing data with `int` dtype. Its values must be equal or larger than the
-        values in `successes`
-    trials_type : str
-        Indicates whether `trials` is a constant value or not. It can be either `"constant"`
-        or `"variable"`.
+    trials : pd.Series or int
+        Number of trials for each observation, at least as large as `successes`.
     """
 
-    def __init__(self, successes, trials, trials_type):
+    def __init__(self, successes, trials):
         if not (np.mod(successes, 1) == 0).all():
             raise ValueError("'successes' must be a collection of integer numbers")
 
-        if not (np.mod(trials, 1) == 0).all():
-            raise ValueError("'trials' must be a collection of integer numbers")
+        self.successes = successes
+        self.trials = self.validate_trials(trials, len(successes))
 
-        if not (np.less_equal(successes, trials)).all():
+        if not np.less_equal(successes, self.trials).all():
             raise ValueError("'successes' cannot be greater than 'trials'")
 
-        self.successes = successes
-        self.trials = trials
-        self.trials_type = trials_type
+    @staticmethod
+    def validate_trials(trials, size):
+        """Return one integer trial count per observation.
+
+        Parameters
+        ----------
+        trials : pd.Series or int
+            Trial counts or a single count shared by all observations.
+        size : int
+            Number of observations.
+        """
+        if isinstance(trials, (int, np.integer)):
+            return np.full(size, trials)
+
+        if not isinstance(trials, pd.Series):
+            raise ValueError("'trials' must be a pandas Series or an integer.")
+
+        values = trials.to_numpy()
+        if not (np.mod(values, 1) == 0).all():
+            raise ValueError("'trials' must be a collection of integer numbers")
+        return values
 
     def eval(self):
         return np.vstack([self.successes, self.trials]).T
@@ -178,26 +192,12 @@ def proportion(successes, trials):
     successes : pd.Series
         The number of successes for each observation unit.
     trials : pd.Series or int
-        The number of trials for each observation unit. If `int`, this function internally
-        generates an array of the same length than `successes`.
+        An expression that returns a series of integer counts or a single integer
+        shared by all observations.
     """
-    # If this function does not receive a pd.Series, it means the user didn't pass a name in the
-    # formula interface
-
     if not isinstance(successes, pd.Series):
         raise ValueError("'successes' must be a variable name.")
-    successes = successes.values
-
-    if isinstance(trials, pd.Series):
-        trials = trials.values
-        trials_type = "variable"
-    elif isinstance(trials, int):
-        trials = np.ones(len(successes), dtype=int) * trials
-        trials_type = "constant"
-    else:
-        raise ValueError("'trials' must be a variable name or an integer.")
-
-    return Proportion(successes, trials, trials_type)
+    return Proportion(successes.values, trials)
 
 
 class Offset:

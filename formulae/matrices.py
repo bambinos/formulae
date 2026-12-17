@@ -143,6 +143,28 @@ class ResponseMatrix:
         self.levels = self.term.term.levels
 
     def evaluate_new_data(self, data):
+        """Evaluate the trial counts of a proportion response on new data.
+
+        Only the `trials` expression is evaluated. The new data can omit the
+        successes and predictors unless they also appear in `trials`.
+
+        Parameters
+        ----------
+        data : pd.DataFrame
+            New observations.
+
+        Returns
+        -------
+        np.ndarray
+            One trial count per observation.
+
+        Examples
+        --------
+        >>> data = pd.DataFrame({"y": [1, 2], "n": [3, 4], "x": [0, 1]})
+        >>> response = design_matrices("prop(y, trials=n + 2) ~ x", data).response
+        >>> response.evaluate_new_data(pd.DataFrame({"n": [5, 7, 9]}))
+        array([ 7,  9, 11])
+        """
         if self.kind == "proportion":
             return self.term.term.eval_new_data(data)
         raise ValueError("Can't evaluate response term with kind different to 'proportion'")

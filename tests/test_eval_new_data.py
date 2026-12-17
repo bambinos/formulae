@@ -33,6 +33,41 @@ def data2():
     return data
 
 
+@pytest.mark.parametrize(
+    "formula, fitted, expected",
+    [
+        ("prop(y, 10)", [10, 10], [10, 10, 10]),
+        ("p(y, n)", [4, 6], [8, 3, 5]),
+        ("proportion(y, n + 2)", [6, 8], [10, 5, 7]),
+        ("prop(y, n + extra)", [9, 7], [9, 10, 8]),
+        ("prop(y, np.maximum(n, extra))", [5, 6], [8, 7, 5]),
+        ("prop(y, 5 + 5)", [10, 10], [10, 10, 10]),
+        ("prop(y, trials=n + 2)", [6, 8], [10, 5, 7]),
+        ("p(trials=n, successes=y)", [4, 6], [8, 3, 5]),
+        ("prop(y, center(n) + 5)", [4, 6], [8, 3, 5]),
+    ],
+)
+def test_proportion_trials_on_new_data(formula, fitted, expected):
+    """Evaluate only the trial expression on new rows, reusing fitted transformations."""
+    data = pd.DataFrame({"y": [1, 2], "n": [4, 6], "extra": [5, 1], "x": [0, 1]})
+    new_data = pd.DataFrame({"n": [8, 3, 5], "extra": [1, 7, 3]})
+
+    response = design_matrices(f"{formula} ~ x", data).response
+    trials = response.evaluate_new_data(new_data)
+
+    np.testing.assert_array_equal(response.design_matrix, np.column_stack(([1, 2], fitted)))
+    np.testing.assert_array_equal(trials, expected)
+
+
+def test_proportion_invalid_trials_on_new_data():
+    """Reject fractional trial counts from an expression on new data."""
+    data = pd.DataFrame({"y": [1, 2], "n": [4, 6]})
+    response = design_matrices("prop(y, n / 2) ~ 1", data).response
+
+    with pytest.raises(ValueError, match="'trials' must be a collection of integer numbers"):
+        response.evaluate_new_data(pd.DataFrame({"n": [5]}))
+
+
 def test_term_new_data_numeric():
     data = pd.DataFrame({"x": [10, 10, 10]})
     var_expr = Parser(Scanner("x").scan(False)).parse()
