@@ -249,11 +249,65 @@ class Call:
             raise ValueError("offset() cannot be used as a response term.")
         self.value = offset.eval()
 
+    def get_argument(self, argument):
+        """Return the original argument expression without evaluating it.
+
+        Parameters
+        ----------
+        argument : int or str
+            Zero-based index among positional arguments or an explicit keyword.
+            A positional argument can also be selected by parameter name when
+            the fitted callable exposes a Python signature.
+
+        Returns
+        -------
+        expression
+            The expression used by `evaluate_argument()`, including the fitted
+            state of any nested transformations. To enumerate positional expressions
+            in order, including duplicates, iterate over `component.call.args`.
+
+        Raises
+        ------
+        IndexError
+            The positional index is out of range.
+        KeyError
+            The name is absent from the bound arguments. Python defaults are
+            omitted, while an explicit `None` has its own expression.
+        ValueError
+            The name selects a group of variadic arguments. Select each by
+            position or keyword instead.
+
+        Examples
+        --------
+        >>> from formulae import design_matrices
+        >>> data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
+        >>> response = design_matrices("prop(y, n + 2) ~ 1", data).response
+        >>> component = response.term.term.components[0]
+        >>> component.get_argument("trials") is component.get_argument(1)
+        True
+        >>> component.get_argument("trials").var_names
+        {'n'}
+        """
+        if isinstance(argument, int):
+            return self.call.args[argument]
+        if argument in self.call.kwargs:
+            return self.call.kwargs[argument]
+
+        callee = self.call.stateful_transform
+        if callee is None:
+            callee = get_function_from_module(self.call.callee, self.env)
+
+        bound = inspect.signature(callee).bind(*self.call.args, **self.call.kwargs)
+        expression = bound.arguments[argument]
+        if isinstance(expression, (tuple, dict)):
+            raise ValueError("Select a single argument by position or keyword.")
+        return expression
+
     def evaluate_argument(self, argument, data):
         """Evaluate one argument of a fitted call on new data.
 
-        The expression uses the original environment and any state learned by
-        nested transformations. The other arguments and the outer function
+        The expression selected by `get_argument()` uses the original environment
+        and any state learned by nested transformations. The other arguments and the outer function
         are skipped.
 
         Parameters
@@ -279,20 +333,7 @@ class Call:
         >>> component.evaluate_argument("trials", pd.DataFrame({"n": [5, 6]})).tolist()
         [7, 8]
         """
-        if isinstance(argument, int):
-            expression = self.call.args[argument]
-        elif argument in self.call.kwargs:
-            expression = self.call.kwargs[argument]
-        else:
-            callee = self.call.stateful_transform
-            if callee is None:
-                callee = get_function_from_module(self.call.callee, self.env)
-
-            bound = inspect.signature(callee).bind(*self.call.args, **self.call.kwargs)
-            expression = bound.arguments[argument]
-            if isinstance(expression, (tuple, dict)):
-                raise ValueError("Select a single argument by position or keyword.")
-
+        expression = self.get_argument(argument)
         return expression.eval(data, self.env)
 
     def eval_new_data(self, data_mask):
