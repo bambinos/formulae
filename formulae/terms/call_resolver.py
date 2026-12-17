@@ -11,6 +11,16 @@ class CallResolverError(Exception):
 
 class _LazyExpression:
     @property
+    def variable_name(self):
+        """Return the name of a direct variable reference, or `None`."""
+        return None
+
+    @property
+    def is_literal(self):
+        """Whether this expression is a literal, including a signed number."""
+        return False
+
+    @property
     def var_names(self):
         """Return the set of variable names referenced by this expression.
 
@@ -70,6 +80,14 @@ class LazyOperator(_LazyExpression):
             return False
         return self.symbol == other.symbol and self.args == other.args
 
+    @property
+    def is_literal(self):
+        """Only unary signs applied to a numeric literal preserve literal status."""
+        operand = self
+        while isinstance(operand, LazyOperator) and operand.op in (operator.pos, operator.neg):
+            operand = operand.args[0]
+        return isinstance(operand, LazyValue) and type(operand.value) in (int, float)
+
     def accept(self, visitor):
         return visitor.visitLazyOperator(self)
 
@@ -117,6 +135,11 @@ class LazyVariable(_LazyExpression):
 
     def __eq__(self, other):
         return isinstance(other, type(self)) and self.name == other.name
+
+    @property
+    def variable_name(self):
+        """Return the variable name without any surrounding backticks."""
+        return self.name
 
     def accept(self, visitor):
         return visitor.visitLazyVariable(self)
@@ -182,6 +205,11 @@ class LazyValue(_LazyExpression):
             and self.value == other.value
             and self.lexeme == other.lexeme
         )
+
+    @property
+    def is_literal(self):
+        """A literal value includes an explicit `None`."""
+        return True
 
     def accept(self, visitor):
         return visitor.visitLazyValue(self)
