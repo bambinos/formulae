@@ -10,7 +10,6 @@ from formulae.categorical import ENCODINGS, CategoricalBox, Treatment
 from formulae.config import config
 from formulae.environment import Environment
 from formulae.transforms import TRANSFORMS, Proportion, Offset
-from formulae.terms.call_utils import CallVarsExtractor
 from formulae.utils import is_categorical_dtype
 
 
@@ -69,22 +68,14 @@ class Call:
 
     @property
     def var_names(self):
-        """Returns the names of the variables involved in the call, not including the callee.
+        """Return the set of variable names referenced by the call.
 
-        This is used to determine which variables of the data set being used are actually used in
-        the model. This allows us to subset the original data set and only raise errors regarding
-        missing values when the missingness happens in variables used in the model.
-
-        Uses a visitor of class `CallVarsExtractor` that walks through the components of the call
-        and returns a list with the name of the variables in the call.
-
-        Returns
-        -------
-        result : list
-            A list of strings with the names of the names of the variables in the call, not
-            including the name of the callee.
+        Each argument also exposes `var_names`. Names are resolved against the data
+        first and then the evaluation environment. Use
+        `argument.var_names.intersection(data.columns)` to select the names supplied
+        by a particular data frame.
         """
-        return set(CallVarsExtractor(self).get())
+        return self.call.var_names
 
     def set_type(self, data_mask, env):
         """Evaluates function and determines the type of the result of the call.

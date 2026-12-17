@@ -40,15 +40,13 @@ class CallVarsExtractor:
         return expr.expression.lexeme[1:-1]
 
     def visitLazyOperator(self, expr):
-        return list(arg.accept(self) for arg in expr.args)
+        return [arg.accept(self) for arg in expr.args]
 
     def visitLazyVariable(self, expr):
-        return expr.name
+        return [expr.name]
 
     def visitLazyValue(self, expr):  # pylint: disable = unused-argument
-        return ""
+        return []
 
     def visitLazyCall(self, expr):
-        args = list(flatten_list([arg.accept(self) for arg in expr.args]))
-        kwargs = list(flatten_list([arg.accept(self) for arg in expr.kwargs.values()]))
-        return args + kwargs
+        return [arg.accept(self) for arg in (*expr.args, *expr.kwargs.values())]
