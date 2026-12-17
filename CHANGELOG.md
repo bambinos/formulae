@@ -4,22 +4,36 @@
 
 ### New features
 
-- Add `Call.get_argument()` to inspect the expression used by `evaluate_argument()`
-  without evaluating the call.
-- Expose `variable_name` and `is_literal` on argument expressions to distinguish
-  direct names and literals from computed values.
-- Add `Call.argument_data_names()` to report which names in an argument came
-  from columns at fit time.
-- Expose `Call.callee` for function metadata and fitted transformation state.
-- Access the fitted response variable or call with `ResponseMatrix.component`.
-- Add `ResponseMatrix.evaluate_response()` to evaluate the full response on new
-  observations using the fitted transformations and encoding.
-
 ### Maintenance and fixes
 
 ### Documentation
 
 ### Deprecation
+
+## 0.12.0
+
+### New features
+
+- Add `Call.get_argument()` to inspect an argument by position or name without
+  evaluating it. It returns the same expression used by `Call.evaluate_argument()`.
+- Expose `variable_name` and `is_literal` on argument expressions to distinguish
+  direct variable references and literals from computed values.
+- Add `Call.argument_data_names()` to identify which names in an argument came
+  from data columns during fitting.
+- Expose `Call.callee` for function metadata and fitted transformation state.
+- Access the fitted response variable or call with `ResponseMatrix.component`.
+- Add `ResponseMatrix.evaluate_response()` to evaluate the full response on new
+  data using the fitted transformations and encoding. For proportions, it returns
+  successes and trials. `evaluate_new_data()` continues to return only trials.
+
+### Maintenance and fixes
+
+- Preserve the binary encoding of responses such as `y['A']` on new data.
+
+### Documentation
+
+- Add examples of fitted call inspection and include inherited expression
+  properties in the API reference.
 
 ## 0.11.0
 
