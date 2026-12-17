@@ -16,7 +16,7 @@ Response matrix for a model.
 
 <code>[**design_matrix**]{.parameter-name} [:]{.parameter-annotation-sep} [[np](`numpy`).[array](`numpy.array`)]{.parameter-annotation}</code>
 
-:   A 2-dimensional numpy array containing the values of the response.
+:   The fitted response values as a vector or matrix.
 
 <code>[**name**]{.parameter-name} [:]{.parameter-annotation-sep} [[str](`str`)]{.parameter-annotation}</code>
 
@@ -33,6 +33,7 @@ Response matrix for a model.
 | [as_dataframe](#formulae.matrices.ResponseMatrix.as_dataframe) | Returns `self.design_matrix` as a pandas.DataFrame. |
 | [evaluate](#formulae.matrices.ResponseMatrix.evaluate) | Evaluates `self.term` inside the data mask provided by `data` and |
 | [evaluate_new_data](#formulae.matrices.ResponseMatrix.evaluate_new_data) | Evaluate the trial counts of a proportion response on new data. |
+| [evaluate_response](#formulae.matrices.ResponseMatrix.evaluate_response) | Evaluate the complete response using the fitted transformations and encoding. |
 
 ### as_dataframe { #formulae.matrices.ResponseMatrix.as_dataframe }
 
@@ -70,7 +71,8 @@ matrices.ResponseMatrix.evaluate_new_data(data)
 Evaluate the trial counts of a proportion response on new data.
 
 Only the `trials` expression is evaluated. The new data can omit the
-successes and predictors unless they also appear in `trials`.
+successes and predictors unless they also appear in `trials`. To evaluate
+both successes and trials, use `evaluate_response()`.
 
 #### Parameters {.doc-section .doc-section-parameters}
 
@@ -91,4 +93,36 @@ successes and predictors unless they also appear in `trials`.
 >>> response = design_matrices("prop(y, trials=n + 2) ~ x", data).response
 >>> response.evaluate_new_data(pd.DataFrame({"n": [5, 7, 9]}))
 array([ 7,  9, 11])
+```
+
+### evaluate_response { #formulae.matrices.ResponseMatrix.evaluate_response }
+
+```python
+matrices.ResponseMatrix.evaluate_response(data)
+```
+
+Evaluate the complete response using the fitted transformations and encoding.
+
+#### Parameters {.doc-section .doc-section-parameters}
+
+<code>[**data**]{.parameter-name} [:]{.parameter-annotation-sep} [[pd](`pandas`).[DataFrame](`pandas.DataFrame`)]{.parameter-annotation}</code>
+
+:   New observations containing the inputs to the response.
+
+#### Returns {.doc-section .doc-section-returns}
+
+<code>[]{.parameter-name} [:]{.parameter-annotation-sep} [[np](`numpy`).[ndarray](`numpy.ndarray`)]{.parameter-annotation}</code>
+
+:   Response values in the same representation as `design_matrix`. Proportions have two columns, successes followed by trials. Use `evaluate_new_data()` when only trial counts are needed.
+
+#### Examples {.doc-section .doc-section-examples}
+
+```python
+>>> data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
+>>> response = design_matrices("prop(y, n + 2) ~ 1", data).response
+>>> new = pd.DataFrame({"y": [2, 3], "n": [7, 9]})
+>>> response.evaluate_response(new).tolist()
+[[2, 9], [3, 11]]
+>>> response.evaluate_new_data(new[["n"]]).tolist()
+[9, 11]
 ```

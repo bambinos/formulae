@@ -74,7 +74,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-587c61ba64f3a5504c4d52d930310e48.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-7f428d454c6acfe8c366dfd2bcd1ee96.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-8475bf5eda2dcde225f57e683503ec66.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -189,6 +189,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install formulae</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Or install the development version directly from GitHub:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install git+https://github.com/bambinos/formulae.git</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="inspecting-a-fitted-call" class="level2">
+<h2 class="anchored" data-anchor-id="inspecting-a-fitted-call">Inspecting a fitted call</h2>
+<p>A response exposes its fitted variable or call through <code>response.component</code>. For a call, <code>get_argument()</code> selects an expression without running any functions. Use a positional index or the parameter name, even if the formula supplied the argument by position. The <code>component.callee</code> property gives you the resolved function or fitted transformation instance. For example, after fitting <code>center(x)</code>, <code>component.callee.mean</code> holds the original mean.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> formulae <span class="im">import</span> design_matrices</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> pd.DataFrame({<span class="st">"y"</span>: [<span class="dv">1</span>, <span class="dv">2</span>], <span class="st">"n"</span>: [<span class="dv">3</span>, <span class="dv">5</span>]})</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>response <span class="op">=</span> design_matrices(</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"prop(y, n + extra) ~ 1"</span>, data, extra_namespace<span class="op">=</span>{<span class="st">"extra"</span>: <span class="dv">2</span>}</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>).response</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>component <span class="op">=</span> response.component</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>trials <span class="op">=</span> component.get_argument(<span class="st">"trials"</span>)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> trials <span class="kw">is</span> component.get_argument(<span class="dv">1</span>)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> trials.var_names <span class="op">==</span> {<span class="st">"n"</span>, <span class="st">"extra"</span>}</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> component.argument_data_names(<span class="st">"trials"</span>) <span class="op">==</span> {<span class="st">"n"</span>}</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> trials.variable_name <span class="kw">is</span> <span class="va">None</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="kw">not</span> trials.is_literal</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A direct reference such as <code>n</code> has <code>variable_name == "n"</code>, even if the name comes from the environment. A literal such as <code>-5</code> or <code>None</code> has <code>is_literal</code> set to <code>True</code>. Looking up an omitted parameter in the function signature raises <code>KeyError</code>. For functions without an inspectable signature, use indices or explicit keywords. Iterate over <code>component.call.args</code> to keep the order and repetitions of positional arguments.</p>
+<p>Use <code>evaluate_argument()</code> to compute just one argument with the fitted state of any nested transformations. New columns take precedence over the environment without changing the set of columns recorded at fit time.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>new <span class="op">=</span> pd.DataFrame({<span class="st">"n"</span>: [<span class="dv">7</span>, <span class="dv">8</span>]})</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> component.evaluate_argument(<span class="st">"trials"</span>, new).tolist() <span class="op">==</span> [<span class="dv">9</span>, <span class="dv">10</span>]</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> response.evaluate_new_data(new.assign(extra<span class="op">=</span><span class="dv">100</span>)).tolist() <span class="op">==</span> [<span class="dv">107</span>, <span class="dv">108</span>]</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> component.argument_data_names(<span class="st">"trials"</span>) <span class="op">==</span> {<span class="st">"n"</span>}</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>observed <span class="op">=</span> new.assign(y<span class="op">=</span>[<span class="dv">2</span>, <span class="dv">3</span>])</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> response.evaluate_response(observed).tolist() <span class="op">==</span> [[<span class="dv">2</span>, <span class="dv">9</span>], [<span class="dv">3</span>, <span class="dv">10</span>]]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>For proportions, <code>evaluate_new_data()</code> requires only the inputs for the trial counts. Use <code>evaluate_response()</code> for the complete response in the same form as <code>response.design_matrix</code>.</p>
 </section>
 <section id="history-related-projects-and-credits" class="level2">
 <h2 class="anchored" data-anchor-id="history-related-projects-and-credits">History, related projects, and credits</h2>

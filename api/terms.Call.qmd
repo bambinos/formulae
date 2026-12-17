@@ -29,6 +29,7 @@ as `center(x)` or `scale(x)`. `center(x)` memorizes the value of the mean, and
 
 | Name | Description |
 | --- | --- |
+| [callee](#formulae.terms.Call.callee) | Return the resolved function or the fitted transformation instance. |
 | [labels](#formulae.terms.Call.labels) | Obtain labels of the columns in the design matrix associated with this Call |
 | [var_names](#formulae.terms.Call.var_names) | Return the set of variable names referenced by the call. |
 
@@ -37,11 +38,13 @@ as `center(x)` or `scale(x)`. `center(x)` memorizes the value of the mean, and
 | Name | Description |
 | --- | --- |
 | [accept](#formulae.terms.Call.accept) | Accept method called by a visitor. |
+| [argument_data_names](#formulae.terms.Call.argument_data_names) | Return the data columns used to fit one argument. |
 | [eval_categoric](#formulae.terms.Call.eval_categoric) | Finishes evaluation of categoric call. |
 | [eval_new_data](#formulae.terms.Call.eval_new_data) | Evaluates the function call with new data. |
 | [eval_new_data_categoric](#formulae.terms.Call.eval_new_data_categoric) | Evaluates the call with new data when the result of the call is categoric. |
 | [eval_numeric](#formulae.terms.Call.eval_numeric) | Finishes evaluation of a numeric call. |
 | [evaluate_argument](#formulae.terms.Call.evaluate_argument) | Evaluate one argument of a fitted call on new data. |
+| [get_argument](#formulae.terms.Call.get_argument) | Return the original argument expression without evaluating it. |
 | [set_data](#formulae.terms.Call.set_data) | Finishes the evaluation of the call according to its type. |
 | [set_type](#formulae.terms.Call.set_type) | Evaluates function and determines the type of the result of the call. |
 
@@ -54,6 +57,41 @@ terms.Call.accept(visitor)
 Accept method called by a visitor.
 
 Visitors are those available in call_utils.py, and are used to work with call terms.
+
+### argument_data_names { #formulae.terms.Call.argument_data_names }
+
+```python
+terms.Call.argument_data_names(argument)
+```
+
+Return the data columns used to fit one argument.
+
+#### Parameters {.doc-section .doc-section-parameters}
+
+<code>[**argument**]{.parameter-name} [:]{.parameter-annotation-sep} [[int](`int`) or [str](`str`)]{.parameter-annotation}</code>
+
+:   Position or name passed to `get_argument()`.
+
+#### Returns {.doc-section .doc-section-returns}
+
+<code>[]{.parameter-name} [:]{.parameter-annotation-sep} [set of str]{.parameter-annotation}</code>
+
+:   Names supplied by the original data. During evaluation, new columns still take precedence over names in the environment.
+
+#### Examples {.doc-section .doc-section-examples}
+
+```python
+>>> from formulae import design_matrices
+>>> data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
+>>> response = design_matrices(
+...     "prop(y, n + extra) ~ 1", data, extra_namespace={"extra": 2}
+... ).response
+>>> component = response.component
+>>> sorted(component.get_argument("trials").var_names)
+['extra', 'n']
+>>> component.argument_data_names("trials")
+{'n'}
+```
 
 ### eval_categoric { #formulae.terms.Call.eval_categoric }
 
@@ -158,8 +196,8 @@ terms.Call.evaluate_argument(argument, data)
 
 Evaluate one argument of a fitted call on new data.
 
-The expression uses the original environment and any state learned by
-nested transformations. The other arguments and the outer function
+The expression selected by `get_argument()` uses the original environment
+and any state learned by nested transformations. The other arguments and the outer function
 are skipped.
 
 #### Parameters {.doc-section .doc-section-parameters}
@@ -184,9 +222,56 @@ are skipped.
 >>> from formulae import design_matrices
 >>> data = pd.DataFrame({"y": [1, 2], "n": [3, 4]})
 >>> response = design_matrices("prop(y, n + 2) ~ 1", data).response
->>> component = response.term.term.components[0]
+>>> component = response.component
 >>> component.evaluate_argument("trials", pd.DataFrame({"n": [5, 6]})).tolist()
 [7, 8]
+```
+
+### get_argument { #formulae.terms.Call.get_argument }
+
+```python
+terms.Call.get_argument(argument)
+```
+
+Return the original argument expression without evaluating it.
+
+#### Parameters {.doc-section .doc-section-parameters}
+
+<code>[**argument**]{.parameter-name} [:]{.parameter-annotation-sep} [[int](`int`) or [str](`str`)]{.parameter-annotation}</code>
+
+:   Zero-based index among positional arguments or an explicit keyword. A positional argument can also be selected by parameter name when the fitted callable exposes a Python signature.
+
+#### Returns {.doc-section .doc-section-returns}
+
+<code>[]{.parameter-name} [:]{.parameter-annotation-sep} [[expression](`expression`)]{.parameter-annotation}</code>
+
+:   The expression used by `evaluate_argument()`, including the fitted state of any nested transformations. To enumerate positional expressions in order, including duplicates, iterate over `component.call.args`. Use `variable_name` for a direct name (including a quoted name) and `var_names` for all referenced names. For example, `n + 2` references `n` but has `variable_name=None`. The `is_literal` flag includes `None` and signed numbers like `-5`. Calls and binary expressions such as `5 + 5` are never literals.
+
+#### Raises {.doc-section .doc-section-raises}
+
+<code>[[IndexError](`IndexError`)]{.parameter-annotation}</code>
+
+:   The positional index is out of range.
+
+<code>[[KeyError](`KeyError`)]{.parameter-annotation}</code>
+
+:   The name is absent from the bound arguments. Python defaults are omitted, while an explicit `None` has its own expression.
+
+<code>[[ValueError](`ValueError`)]{.parameter-annotation}</code>
+
+:   The name selects a group of variadic arguments. Select each by position or keyword instead.
+
+#### Examples {.doc-section .doc-section-examples}
+
+```python
+>>> from formulae import design_matrices
+>>> data = pd.DataFrame({"y": [1, 2], "n": [3, 5]})
+>>> response = design_matrices("prop(y, n + 2) ~ 1", data).response
+>>> component = response.component
+>>> component.get_argument("trials") is component.get_argument(1)
+True
+>>> component.get_argument("trials").var_names
+{'n'}
 ```
 
 ### set_data { #formulae.terms.Call.set_data }

@@ -15,6 +15,14 @@ within a data mask and an evaluation environment.
 
 :   The name of the variable it represents.
 
+## Attributes
+
+| Name | Description |
+| --- | --- |
+| [is_literal](#formulae.terms.call_resolver.LazyVariable.is_literal) | Whether this expression is a literal, including a signed number. |
+| [var_names](#formulae.terms.call_resolver.LazyVariable.var_names) | Return the set of variable names referenced by this expression. |
+| [variable_name](#formulae.terms.call_resolver.LazyVariable.variable_name) | Return the variable name without any surrounding backticks. |
+
 ## Methods
 
 | Name | Description |

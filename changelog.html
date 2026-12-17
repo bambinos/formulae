@@ -39,7 +39,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-587c61ba64f3a5504c4d52d930310e48.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-7f428d454c6acfe8c366dfd2bcd1ee96.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-8475bf5eda2dcde225f57e683503ec66.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -278,6 +278,14 @@ ul.task-list li input[type="checkbox"] {
 <h2 class="anchored" data-anchor-id="x.x-unreleased">0.X.X Unreleased</h2>
 <section id="new-features" class="level3">
 <h3 class="anchored" data-anchor-id="new-features">New features</h3>
+<ul>
+<li>Add <code>Call.get_argument()</code> to inspect the expression used by <code>evaluate_argument()</code> without evaluating the call.</li>
+<li>Expose <code>variable_name</code> and <code>is_literal</code> on argument expressions to distinguish direct names and literals from computed values.</li>
+<li>Add <code>Call.argument_data_names()</code> to report which names in an argument came from columns at fit time.</li>
+<li>Expose <code>Call.callee</code> for function metadata and fitted transformation state.</li>
+<li>Access the fitted response variable or call with <code>ResponseMatrix.component</code>.</li>
+<li>Add <code>ResponseMatrix.evaluate_response()</code> to evaluate the full response on new observations using the fitted transformations and encoding.</li>
+</ul>
 </section>
 <section id="maintenance-and-fixes" class="level3">
 <h3 class="anchored" data-anchor-id="maintenance-and-fixes">Maintenance and fixes</h3>

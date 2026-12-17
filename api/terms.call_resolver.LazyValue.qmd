@@ -19,6 +19,14 @@ It returns its value only when it is evaluated via `.eval()`.
 
 :   The string that generated the value it holds
 
+## Attributes
+
+| Name | Description |
+| --- | --- |
+| [is_literal](#formulae.terms.call_resolver.LazyValue.is_literal) | A literal value includes an explicit `None`. |
+| [var_names](#formulae.terms.call_resolver.LazyValue.var_names) | Return the set of variable names referenced by this expression. |
+| [variable_name](#formulae.terms.call_resolver.LazyValue.variable_name) | Return the name of a direct variable reference, or `None`. |
+
 ## Methods
 
 | Name | Description |

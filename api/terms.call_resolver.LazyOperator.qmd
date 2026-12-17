@@ -19,6 +19,14 @@ explicitly evaluates it.
 
 :   One or two lazy instances.
 
+## Attributes
+
+| Name | Description |
+| --- | --- |
+| [is_literal](#formulae.terms.call_resolver.LazyOperator.is_literal) | Only unary signs applied to a numeric literal preserve literal status. |
+| [var_names](#formulae.terms.call_resolver.LazyOperator.var_names) | Return the set of variable names referenced by this expression. |
+| [variable_name](#formulae.terms.call_resolver.LazyOperator.variable_name) | Return the name of a direct variable reference, or `None`. |
+
 ## Methods
 
 | Name | Description |
