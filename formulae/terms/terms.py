@@ -471,7 +471,9 @@ class Term:
         for component in self.components:
             spans_intercept_ = False
             if isinstance(spans_intercept, dict):
-                spans_intercept_ = spans_intercept.get(component.name, False)
+                spans_intercept_ = spans_intercept.get(
+                    component.name, spans_intercept.get(_encoding_name(component), False)
+                )
             elif isinstance(spans_intercept, bool):
                 spans_intercept_ = spans_intercept
             else:
@@ -1262,10 +1264,11 @@ class Model:
             common_terms.insert(0, common_terms.pop(intercept_idx))
 
         for term in common_terms:
+            name = _encoding_name(term)
             if term.kind == "interaction":
-                components[term.name] = {c.name: c.kind for c in term.components}
+                components[name] = {_encoding_name(c): c.kind for c in term.components}
             else:
-                components[term.name] = term.kind
+                components[name] = term.kind
 
         # First, group with only categoric terms
         categoric_group = {}
@@ -1321,7 +1324,7 @@ class Model:
         # Adds additional terms in the common part in case they're needed for full rankness
         common_terms = self.common_terms.copy()
         for term in common_terms:
-            encoding = encodings.get(term.name)
+            encoding = encodings.get(_encoding_name(term))
             if hasattr(encoding, "__len__") and len(encoding) > 1:
                 # Last encoding is the one for the original term
                 for subencoding in encoding[:-1]:
@@ -1349,9 +1352,10 @@ class Model:
         encodings = self._get_encoding_bools()
 
         for term in self.common_terms:
-            if term.name in encodings:
+            name = _encoding_name(term)
+            if name in encodings:
                 # Since we added extra terms before, we can assume 'encodings' has lists of length 1
-                encoding = encodings[term.name][0]
+                encoding = encodings[name][0]
             else:
                 encoding = False
             term.set_data(encoding)
@@ -1362,9 +1366,20 @@ class Model:
             # If both (1|g) and (x|g) are in the model, 'encoding' for 'x' has to be False.
             if not isinstance(term.expr, Intercept):
                 for t in self.group_terms:
-                    if isinstance(t.expr, Intercept) and t.factor.name == term.factor.name:
+                    if isinstance(t.expr, Intercept) and _encoding_name(t.factor) == _encoding_name(
+                        term.factor
+                    ):
                         encoding = False
             term.set_data(encoding)
+
+
+def _encoding_name(term):
+    """Identify equivalent terms even when their call labels use different spacing."""
+    if isinstance(term, Term):
+        return ":".join(str(_encoding_name(component)) for component in term.components)
+    if isinstance(term, Call):
+        return str(term.call)
+    return term.name
 
 
 def create_extra_term(term, encoding, data, env):
@@ -1376,8 +1391,9 @@ def create_extra_term(term, encoding, data, env):
     For example, if we have 'h' and 'j' categoric and 'x' numeric and then we do 'x + h:j:x',
     it expands to 'x + j:x + h:j:x' for full-rankness.
     """
-    component_names = [component.name for component in term.components]
-    components = [term.get_component(name) for name in component_names if name in encoding.keys()]
+    components = [
+        component for component in term.components if _encoding_name(component) in encoding
+    ]
     components += [component for component in term.components if component.kind == "numeric"]
     extra_term = Term(*deepcopy(components))
     extra_term.set_type(data, env)

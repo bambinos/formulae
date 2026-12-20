@@ -42,6 +42,8 @@ pip install git+https://github.com/bambinos/formulae.git
 
 ## Inspecting a fitted call
 
+Labels preserve the spelling of function calls in the formula, including spaces around arguments. For example, `center( x )` keeps the label `center( x )`. Equivalent calls in repeated grouping factors share the first spelling, so a random intercept and slope can use the same group.
+
 A response exposes its fitted variable or call through `response.component`.
 For a call, `get_argument()` selects an expression without running any functions.
 Use a positional index or the parameter name, even if the formula supplied the

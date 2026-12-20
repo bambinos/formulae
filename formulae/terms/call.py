@@ -33,12 +33,14 @@ class Call:  # pylint: disable=too-many-instance-attributes
         The call expression returned by the parser.
     is_response : bool
         Indicates whether this call represents a response. Defaults to `False`.
+    name : str, optional
+        The original spelling of the call in the formula, used for its label.
     """
 
-    def __init__(self, call, is_response=False):
+    def __init__(self, call, is_response=False, *, name=None):
         self.call = call
         self.is_response = is_response
-        self.name = str(self.call)
+        self.name = str(self.call) if name is None else name
         self.contrast_matrix = None
         self.env = None
         self.kind = None

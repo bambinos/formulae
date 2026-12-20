@@ -7,6 +7,7 @@ import pandas as pd
 
 from scipy.sparse import isspmatrix_csr
 
+from formulae.config import config
 from formulae.matrices import (
     design_matrices,
     ResponseMatrix,
@@ -830,8 +831,8 @@ def test_T_function():
 
     # It still drops first level, no matter we changed the order
     levels = [9, 8, 7, 6, 5]
-    term = design_matrices("T(x, levels = levels)", data).common.terms["T(x, levels=levels)"]
-    assert term.labels == [f"T(x, levels=levels)[{l}]" for l in levels[1:]]
+    term = design_matrices("T(x, levels = levels)", data).common.terms["T(x, levels = levels)"]
+    assert term.labels == [f"T(x, levels = levels)[{l}]" for l in levels[1:]]
 
     term = design_matrices("T(x, 6, levels)", data).common.terms["T(x, 6, levels)"]
     assert term.labels == [f"T(x, 6, levels)[{l}]" for l in [9, 8, 7, 5]]
@@ -1233,6 +1234,34 @@ def test_call_names_respect_string_lexeme():
 
     dm = design_matrices('f(x, y="abcd")', df)
     assert 'f(x, y="abcd")' in dm.common.terms
+
+
+def test_call_names_preserve_source_spelling(data):
+    def identity(x):
+        return x
+
+    call = "identity (x= identity(x1) )"
+    common = design_matrices(f"0 + {call} + f : g", data).common
+    assert list(common.terms) == [call, "f:g"]
+    np.testing.assert_allclose(common[call].ravel(), data["x1"])
+
+    new_data = data.assign(x1=-data["x1"])
+    np.testing.assert_allclose(common.evaluate_new_data(new_data)[call].ravel(), new_data["x1"])
+
+
+def test_call_spelling_does_not_change_categorical_encoding(data, monkeypatch):
+    reference = design_matrices("C(f) + C(f):g + (1|C(f)) + (x1|C(f))", data)
+    spaced = design_matrices("C(f) + C( f ):g + (1|C( f )) + (x1|C(f))", data)
+    assert "C( f ):g" in spaced.common.terms
+    assert "x1|C( f )" in spaced.group.terms
+    assert "1|C( f )" in spaced.group.terms
+    np.testing.assert_array_equal(np.asarray(spaced.common), np.asarray(reference.common))
+    np.testing.assert_array_equal(np.asarray(spaced.group), np.asarray(reference.group))
+
+    monkeypatch.setattr(config, "EVAL_UNSEEN_CATEGORIES", "silent")
+    new_data = data.head(1).assign(f="new")
+    predicted = spaced.group.evaluate_new_data(new_data)
+    assert predicted.factors_with_new_levels == ("C( f )",)
 
 
 def test_add_and_remove_intercept_works():

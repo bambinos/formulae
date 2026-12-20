@@ -61,7 +61,7 @@ class Resolver:
     def visitCallExpr(self, expr):
         # Delegates all the work to self._visitCallExpr, that works recursively through its args.
         # It just wraps the result in a Term object.
-        return Term(Call(CallResolver(expr).resolve()))
+        return Term(Call(CallResolver(expr).resolve(), name=expr.source))
 
     def visitVariableExpr(self, expr):
         level = expr.level.value if expr.level else None
