@@ -53,7 +53,7 @@ class Scanner:
     def add_token(self, kind, literal=None):
         # Only literals have "literal != None"
         source = self.code[self.start : self.current]
-        self.tokens.append(Token(kind, source, literal))
+        self.tokens.append(Token(kind, source, literal, start=self.start))
 
     def scan_token(self):
         char = self.advance()

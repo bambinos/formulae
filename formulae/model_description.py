@@ -1,7 +1,7 @@
 import keyword
 from collections.abc import Iterable, Mapping, Set
 
-from formulae.terms.terms import Model
+from formulae.terms.terms import Model, _encoding_name
 
 from formulae.scanner import Scanner
 from formulae.parser import Parser
@@ -78,9 +78,16 @@ def model_description(formula, *, terms=None):
     """
 
     terms = _normalize_terms(terms)
-    description = Resolver(Parser(Scanner(formula).scan()).parse(), terms).resolve()
+    expression = Parser(Scanner(formula).scan(), source=formula).parse()
+    description = Resolver(expression, terms).resolve()
 
-    if isinstance(description, Model):
-        return description
+    if not isinstance(description, Model):
+        description = Model(description)
 
-    return Model(description)
+    # Downstream users identify grouping factors by name, including when predicting new levels.
+    grouping_names = {}
+    for term in description.group_terms:
+        factor = term.factor
+        factor.name = grouping_names.setdefault(_encoding_name(factor), factor.name)
+
+    return description

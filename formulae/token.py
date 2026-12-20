@@ -1,10 +1,11 @@
 class Token:
     """Representation of a single Token"""
 
-    def __init__(self, kind, lexeme, literal=None):
+    def __init__(self, kind, lexeme, literal=None, *, start=None):
         self.kind = kind
         self.lexeme = lexeme
         self.literal = literal
+        self.start = start
 
     def __eq__(self, other):
         return (

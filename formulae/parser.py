@@ -16,11 +16,14 @@ class Parser:  # pylint: disable=too-many-public-methods
     ----------
     tokens : list
         A list populated with objects of class Token as returned by scanner.Scanner.
+    source : str, optional
+        The original formula. Used to preserve the spelling of function call labels.
     """
 
-    def __init__(self, tokens):
+    def __init__(self, tokens, source=None):
         self.current = 0
         self.tokens = tokens
+        self.source = source
         # pass options to understand custom functionality
 
     def at_end(self):
@@ -152,24 +155,27 @@ class Parser:  # pylint: disable=too-many-public-methods
         return self.call()
 
     def call(self):
+        start = self.peek().start
         expr = self.primary()
         while True:
             if self.match("LEFT_PAREN"):
-                expr = self.finishcall(expr)
+                expr = self.finishcall(expr, start)
             else:
                 break
         return expr
 
-    def finishcall(self, expr):
+    def finishcall(self, expr, start=None):
         args = []
         if not self.check("RIGHT_PAREN"):
             while True:
                 args.append(self.expression())
                 if not self.match("COMMA"):
                     break
-        self.consume("RIGHT_PAREN", "Expect ')' after arguments.")
-        expr = Call(expr, args)
-        return expr
+        close = self.consume("RIGHT_PAREN", "Expect ')' after arguments.")
+        source = None
+        if self.source is not None and start is not None and close.start is not None:
+            source = self.source[start : close.start + 1]
+        return Call(expr, args, source=source)
 
     def primary(self):  # pylint: disable=too-many-return-statements
         if self.match("IDENTIFIER"):
